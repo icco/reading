@@ -30,7 +30,7 @@ It asks for a password of at least 12 characters and needs `DATABASE_URL`. In th
 
 - The home page lists finished readings under their year, and unfinished ones under "Reading now". Filter by reader or kind.
 - Sign in to add a work, log your own reading of an existing one, and write notes in Markdown on your readings.
-- You can change only your own readings and notes. Either reader can correct a work's details. Deleting the last reading of a work removes the work.
+- You can change only your own readings and notes. Either reader can correct a work's details; an edit that makes it match another entry merges the two. Deleting the last reading of a work removes the work.
 
 ## Checks
 

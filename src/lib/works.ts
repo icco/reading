@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { readers, readings, works } from "./db/schema"
@@ -56,6 +56,15 @@ export async function listLog(
     .orderBy(sql`${readings.finishedOn} desc nulls first`, desc(readings.id))
 }
 
+// What makes two entries the same work: kind, title and author, whatever the case.
+function sameWork(work: WorkInput) {
+  return and(
+    eq(works.kind, work.kind),
+    sql`lower(${works.title}) = lower(${work.title.trim()})`,
+    sql`lower(${works.creators}) = lower(${work.creators.trim()})`
+  )
+}
+
 export async function addWorkWithReading(
   db: Db,
   readerId: number,
@@ -66,13 +75,7 @@ export async function addWorkWithReading(
     const [existing] = await tx
       .select({ id: works.id })
       .from(works)
-      .where(
-        and(
-          eq(works.kind, work.kind),
-          sql`lower(${works.title}) = lower(${work.title.trim()})`,
-          sql`lower(${works.creators}) = lower(${work.creators.trim()})`
-        )
-      )
+      .where(sameWork(work))
       .orderBy(asc(works.id))
       .limit(1)
     const workId =
@@ -126,6 +129,46 @@ export async function updateWork(
     .where(eq(works.id, id))
     .returning({ id: works.id })
   return updated.length > 0
+}
+
+// A work exists once, so an edit that makes this work the same as another
+// folds it into that one: its readings move, and its details fill the other's
+// blanks. Returns the id of the work that holds the readings afterwards.
+export async function editWork(
+  db: Db,
+  id: number,
+  work: WorkInput
+): Promise<number | null> {
+  const [other] = await db
+    .select()
+    .from(works)
+    .where(and(sameWork(work), ne(works.id, id)))
+    .orderBy(asc(works.id))
+    .limit(1)
+  if (!other) return (await updateWork(db, id, work)) ? id : null
+  return db.transaction(async (tx) => {
+    await tx
+      .update(readings)
+      .set({ workId: other.id })
+      .where(eq(readings.workId, id))
+    const [removed] = await tx
+      .delete(works)
+      .where(eq(works.id, id))
+      .returning({ id: works.id })
+    if (!removed) return null
+    await tx
+      .update(works)
+      .set({
+        url: other.url ?? work.url,
+        isbn: other.isbn ?? work.isbn,
+        venue: other.venue ?? work.venue,
+        doi: other.doi ?? work.doi,
+        fandom: other.fandom ?? work.fandom,
+        wordCount: other.wordCount ?? work.wordCount,
+      })
+      .where(eq(works.id, other.id))
+    return other.id
+  })
 }
 
 export async function addReading(
