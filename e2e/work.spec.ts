@@ -176,6 +176,8 @@ test("a finish before the start is refused when editing", async ({ page }) => {
   await expect(alert(page)).toHaveText(
     "The finish date cannot be before the start date."
   )
+  await expect(mine.getByLabel("Started")).toHaveValue("2025-05-20")
+  await expect(mine.getByLabel("Finished")).toHaveValue("2025-05-19")
   await page.goto(book)
   await expect(reading(page, "Ada")).toContainText(
     "May 20, 2025 to Jun 1, 2025"

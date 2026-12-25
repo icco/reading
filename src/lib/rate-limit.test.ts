@@ -64,6 +64,35 @@ describe("the failure limiter", () => {
   })
 })
 
+describe("counting an attempt", () => {
+  it("lets five attempts through and refuses the sixth", () => {
+    const limiter = new FailureLimiter()
+    const allowed = Array.from({ length: 8 }, () => limiter.attempt("ada", 0))
+    expect(allowed).toEqual([true, true, true, true, true, false, false, false])
+  })
+
+  it("counts attempts that have not been answered yet", () => {
+    const limiter = new FailureLimiter()
+    for (let i = 0; i < 5; i++) limiter.attempt("ada", 0)
+    expect(limiter.isBlocked("ada", 0)).toBe(true)
+  })
+
+  it("starts over once an attempt succeeds and the key is reset", () => {
+    const limiter = new FailureLimiter()
+    for (let i = 0; i < 4; i++) limiter.attempt("ada", 0)
+    limiter.reset("ada")
+    for (let i = 0; i < 5; i++) expect(limiter.attempt("ada", 0)).toBe(true)
+    expect(limiter.attempt("ada", 0)).toBe(false)
+  })
+
+  it("lets attempts through again after the window", () => {
+    const limiter = new FailureLimiter()
+    for (let i = 0; i < 6; i++) limiter.attempt("ada", 0)
+    expect(limiter.attempt("ada", WINDOW - 1)).toBe(false)
+    expect(limiter.attempt("ada", WINDOW)).toBe(true)
+  })
+})
+
 describe("the client address", () => {
   it("is the entry the nearest proxy added, the last one", () => {
     expect(clientAddress("203.0.113.7")).toBe("203.0.113.7")

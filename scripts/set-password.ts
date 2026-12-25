@@ -2,7 +2,11 @@ import { createInterface } from "node:readline"
 
 import postgres from "postgres"
 
-import { hashPassword, MIN_PASSWORD_LENGTH } from "../src/lib/password.ts"
+import {
+  hashPassword,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "../src/lib/password.ts"
 
 const MAX_NAME_LENGTH = 50
 
@@ -68,6 +72,9 @@ try {
     : await readLine()
   if (password.length < MIN_PASSWORD_LENGTH) {
     throw new Error(`Use at least ${MIN_PASSWORD_LENGTH} characters.`)
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    throw new Error(`Use at most ${MAX_PASSWORD_LENGTH} characters.`)
   }
   const hash = await hashPassword(password)
   const reader = await sql.begin(async (tx) => {

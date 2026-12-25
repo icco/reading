@@ -5,14 +5,13 @@ import { requireReader, sessionToken } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import {
   hashPassword,
+  MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   verifyPassword,
 } from "@/lib/password"
 import { loginLimiter } from "@/lib/rate-limit"
 import { findReaderByName, updatePassword } from "@/lib/readers"
 import { deleteOtherSessions } from "@/lib/sessions"
-
-const MAX_PASSWORD_LENGTH = 1000
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : ""
@@ -32,7 +31,7 @@ export async function changePassword(
     return { error: `Use at most ${MAX_PASSWORD_LENGTH} characters.` }
   }
   const key = `password|${reader.id}`
-  if (loginLimiter.isBlocked(key)) {
+  if (!loginLimiter.attempt(key)) {
     return { error: "Too many attempts. Try again in a few minutes." }
   }
   const db = getDb()
@@ -42,7 +41,6 @@ export async function changePassword(
     current.length <= MAX_PASSWORD_LENGTH &&
     (await verifyPassword(current, stored.passwordHash))
   if (!matches) {
-    loginLimiter.recordFailure(key)
     return { error: "Your current password is wrong." }
   }
   loginLimiter.reset(key)

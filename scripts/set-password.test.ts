@@ -97,6 +97,21 @@ describe("set-password", () => {
     expect(await verifyPassword(first, ada.passwordHash)).toBe(true)
   })
 
+  it("refuses a password longer than the site accepts", async () => {
+    const result = await setPassword(["Ada"], "a".repeat(1001))
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain("at most 1000 characters")
+    expect(await db.select().from(readers)).toEqual([])
+  })
+
+  it("takes a password of exactly the longest length", async () => {
+    const longest = "a".repeat(1000)
+    const result = await setPassword(["Ada"], longest)
+    expect(result.code).toBe(0)
+    const [ada] = await db.select().from(readers)
+    expect(await verifyPassword(longest, ada.passwordHash)).toBe(true)
+  })
+
   it("refuses to run without a name", async () => {
     const result = await setPassword([], first)
     expect(result.code).toBe(1)
@@ -119,24 +134,27 @@ describe("set-password", () => {
     expect(result.stderr).toContain("DATABASE_URL is not set")
   })
 
-  it("does not echo a password typed at a terminal", async () => {
-    let sent = false
-    const result = await run(
-      "script",
-      ["-qec", `${process.execPath} ${script} Ada`, "/dev/null"],
-      (write, output) => {
-        const timer = setInterval(() => {
-          if (sent || !output().includes("Password for Ada:")) return
-          sent = true
-          clearInterval(timer)
-          write(`${first}\r`)
-        }, 20)
-      }
-    )
-    expect(result.stdout).toContain("Password for Ada:")
-    expect(result.stdout).toContain("Created Ada")
-    expect(result.stdout).not.toContain(first)
-    const [ada] = await db.select().from(readers)
-    expect(await verifyPassword(first, ada.passwordHash)).toBe(true)
-  })
+  // util-linux script(1) gives the command a terminal; the BSD one has no -c.
+  it.skipIf(process.platform !== "linux")(
+    "does not echo a password typed at a terminal",
+    async () => {
+      let timer: NodeJS.Timeout | undefined
+      const result = await run(
+        "script",
+        ["-qec", `${process.execPath} ${script} Ada`, "/dev/null"],
+        (write, output) => {
+          timer = setInterval(() => {
+            if (!output().includes("Password for Ada:")) return
+            clearInterval(timer)
+            write(`${first}\r`)
+          }, 20)
+        }
+      ).finally(() => clearInterval(timer))
+      expect(result.stdout).toContain("Password for Ada:")
+      expect(result.stdout).toContain("Created Ada")
+      expect(result.stdout).not.toContain(first)
+      const [ada] = await db.select().from(readers)
+      expect(await verifyPassword(first, ada.passwordHash)).toBe(true)
+    }
+  )
 })

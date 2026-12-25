@@ -25,6 +25,16 @@ test("a wrong password is refused", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Account" })).toBeVisible()
 })
 
+test("a wrong password keeps the name and clears the password", async ({
+  page,
+}) => {
+  await page.goto("/login")
+  await fillSignIn(page, "Ada", "not the password")
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
+  await expect(page.getByLabel("Name")).toHaveValue("Ada")
+  await expect(page.getByLabel("Password")).toHaveValue("")
+})
+
 test("an unknown reader gets the same refusal", async ({ page }) => {
   await page.goto("/login")
   await fillSignIn(page, "Mallory", passwords.Ada)

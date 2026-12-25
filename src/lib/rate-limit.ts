@@ -17,6 +17,14 @@ export class FailureLimiter {
     return this.recent(key, now).length >= this.max
   }
 
+  // Counts the attempt before its slow check, so guesses sent together
+  // cannot all get past the limit. Reset the key when the attempt succeeds.
+  attempt(key: string, now = Date.now()): boolean {
+    if (this.isBlocked(key, now)) return false
+    this.recordFailure(key, now)
+    return true
+  }
+
   recordFailure(key: string, now = Date.now()): void {
     if (now - this.lastSweep >= SWEEP_MS) this.sweep(now)
     this.failures.set(key, [...this.recent(key, now), now])
