@@ -22,3 +22,26 @@ export function formatDay(date: string): string {
 export function formatDate(date: string): string {
   return full.format(utc(date))
 }
+
+export function describeDates(dates: {
+  startedOn: string | null
+  finishedOn: string | null
+}): string {
+  const { startedOn, finishedOn } = dates
+  if (startedOn && finishedOn) {
+    return `${formatDate(startedOn)} to ${formatDate(finishedOn)}`
+  }
+  if (finishedOn) return `Finished ${formatDate(finishedOn)}`
+  if (startedOn) return `Started ${formatDate(startedOn)}`
+  return "Reading now"
+}
+
+export function doiUrl(doi: string): string {
+  const bare = doi.replace(/^\s*(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, "")
+  const path = bare.split("/").map(encodeURIComponent).join("/")
+  return `https://doi.org/${path}`
+}
+
+export function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).host : url
+}

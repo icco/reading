@@ -165,3 +165,13 @@ test("changing the password replaces it and signs out other browsers", async ({
   await expect(other).toHaveURL(/\/account$/)
   await elsewhere.close()
 })
+
+test("the redirect to sign in is a real HTTP redirect", async ({ request }) => {
+  for (const path of ["/account", "/add"]) {
+    const response = await request.get(path, { maxRedirects: 0 })
+    expect(response.status()).toBe(307)
+    expect(response.headers().location).toBe(
+      `/login?next=${encodeURIComponent(path)}`
+    )
+  }
+})
