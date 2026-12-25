@@ -9,7 +9,23 @@ Next.js App Router, React, strict TypeScript, Tailwind CSS, and daisyUI.
 - Shared UI comes from `@icco/react-common` component subpaths. Configure navigation, footer features, and analytics in `src/lib/site.ts`; the root layout owns the main landmark.
 - Package installs need `NODE_AUTH_TOKEN` with GitHub Packages read access; Docker accepts it via the `npm_token` BuildKit secret.
 - Use two spaces, double quotes, and no semicolons; Prettier sorts Tailwind classes and ESLint sorts imports.
-- Run `pnpm check`, `pnpm build`, and `pnpm test:smoke` before submitting changes.
+- Run `pnpm check`, `pnpm test`, `pnpm build`, `pnpm test:smoke`, and `pnpm test:e2e` before submitting changes. The tests empty the database at `DATABASE_URL`.
 - Keep secrets server-side and out of git and Docker build arguments.
 - Docker serves standalone output as a non-root user on port 8080.
 - Commits and PR titles use Conventional Commits with lowercase subjects.
+- Data lives in Postgres through Drizzle. The schema is `src/lib/db/schema.ts`; after changing it run `pnpm db:generate` and commit `drizzle/`. Migrations apply when the server starts.
+- Modules in `src/lib/` take a `Db` and are tested with Vitest against a real database. Server Actions live in `actions.ts` beside their pages, start with `requireReader()` (sign-in excepted), and validate with `src/lib/validation.ts`.
+- Notes are private. Read them only through `listNotes`, which needs the signed-in reader, and never render one for a visitor.
+- Readers may change only their own readings and notes; the library functions take the reader's id and enforce it.
+- Do not add a root `loading.tsx`: its Suspense boundary makes `notFound()` and `redirect()` answer 200.
+- Tests use the readers Ada and Grace.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
