@@ -67,14 +67,17 @@ test("signing in returns to the page that asked", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0)
 })
 
-for (const next of [
+const offSite = [
   "//example.com",
   "https://example.com",
   "/\\example.com",
   "/\t/example.com",
   "/\n/example.com",
-]) {
-  // Browsers drop tabs and newlines from a URL, which turns these into //example.com.
+  "/a/..//example.com",
+]
+
+for (const next of offSite) {
+  // Browsers drop tabs and newlines and resolve "..", which turns these into //example.com.
   test(`signing in does not leave the site for ${JSON.stringify(next)}`, async ({
     page,
     baseURL,
@@ -84,6 +87,18 @@ for (const next of [
     await expect(page).toHaveURL(`${baseURL}/`)
   })
 }
+
+test("a signed-in reader is not sent off the site either", async ({ page }) => {
+  await signIn(page, "Ada")
+  for (const next of offSite) {
+    const response = await page.request.get(
+      `/login?next=${encodeURIComponent(next)}`,
+      { maxRedirects: 0 }
+    )
+    expect(response.status(), next).toBe(307)
+    expect(response.headers().location, next).toBe("/")
+  }
+})
 
 test("a signed-in reader skips the sign-in page", async ({ page }) => {
   await signIn(page, "Ada")

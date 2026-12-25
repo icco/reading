@@ -190,11 +190,12 @@ const HERE = "http://reading.invalid"
 
 // Where to go after signing in: only paths on this site. Browsers drop tabs
 // and newlines and read a backslash as a slash, so "/\t/host" means "//host".
+// Resolving ".." can leave "//host" as well, so the resolved path is checked.
 export function safeNext(value: unknown): string {
   if (typeof value !== "string" || !value.startsWith("/")) return "/"
   if (/[\s\\\u0000-\u001f\u007f]/.test(value)) return "/"
   if (!URL.canParse(value, HERE)) return "/"
   const url = new URL(value, HERE)
-  if (url.origin !== HERE) return "/"
+  if (url.origin !== HERE || url.pathname.startsWith("//")) return "/"
   return url.pathname + url.search + url.hash
 }

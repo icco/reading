@@ -275,6 +275,11 @@ describe("parseNote", () => {
 })
 
 describe("safeNext", () => {
+  it("resolves dot segments inside the site", () => {
+    expect(safeNext("/a/../works/3")).toBe("/works/3")
+    expect(safeNext("/works//3")).toBe("/works//3")
+  })
+
   it.each(["/", "/account", "/works/3?x=1#notes", "/add"])(
     "keeps the local path %s",
     (path) => {
@@ -295,6 +300,10 @@ describe("safeNext", () => {
     "/\u007f",
     "/\\example.com",
     "/a\\b",
+    "/a/..//example.com",
+    "/.//example.com",
+    "/a/%2e%2e//example.com",
+    "/a/b/../..//example.com/path?x=1",
     "account",
     "",
     "javascript:alert(1)",
