@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest"
+
+import { FailureLimiter } from "./rate-limit"
+
+const WINDOW = 900_000
+
+function fail(limiter: FailureLimiter, key: string, times: number, at = 0) {
+  for (let i = 0; i < times; i++) limiter.recordFailure(key, at)
+}
+
+describe("the failure limiter", () => {
+  it("allows four failures", () => {
+    const limiter = new FailureLimiter()
+    expect(limiter.isBlocked("ada", 0)).toBe(false)
+    fail(limiter, "ada", 4)
+    expect(limiter.isBlocked("ada", 0)).toBe(false)
+  })
+
+  it("blocks on the fifth failure", () => {
+    const limiter = new FailureLimiter()
+    fail(limiter, "ada", 5)
+    expect(limiter.isBlocked("ada", 0)).toBe(true)
+  })
+
+  it("unblocks fifteen minutes after the failures", () => {
+    const limiter = new FailureLimiter()
+    fail(limiter, "ada", 5)
+    expect(limiter.isBlocked("ada", WINDOW - 1)).toBe(true)
+    expect(limiter.isBlocked("ada", WINDOW)).toBe(false)
+  })
+
+  it("counts only failures inside the window", () => {
+    const limiter = new FailureLimiter()
+    fail(limiter, "ada", 4, 0)
+    limiter.recordFailure("ada", WINDOW)
+    expect(limiter.isBlocked("ada", WINDOW)).toBe(false)
+  })
+
+  it("keeps keys apart", () => {
+    const limiter = new FailureLimiter()
+    fail(limiter, "ada", 5)
+    expect(limiter.isBlocked("grace", 0)).toBe(false)
+  })
+
+  it("forgets a key that is reset", () => {
+    const limiter = new FailureLimiter()
+    fail(limiter, "ada", 5)
+    limiter.reset("ada")
+    expect(limiter.isBlocked("ada", 0)).toBe(false)
+  })
+
+  it("forgets keys whose failures have expired", () => {
+    const limiter = new FailureLimiter()
+    for (let i = 0; i < 100; i++) limiter.recordFailure(`key-${i}`, 0)
+    limiter.recordFailure("ada", WINDOW + 60_000)
+    expect(limiter.size).toBe(1)
+  })
+
+  it("takes its limits from the constructor", () => {
+    const limiter = new FailureLimiter(2, 1000)
+    fail(limiter, "ada", 2)
+    expect(limiter.isBlocked("ada", 999)).toBe(true)
+    expect(limiter.isBlocked("ada", 1000)).toBe(false)
+  })
+})
