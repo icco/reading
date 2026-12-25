@@ -1,0 +1,26 @@
+import { sql } from "drizzle-orm"
+
+import { createDb, type Db } from "./client"
+import { readers } from "./schema"
+
+export function testDb(): Db {
+  const url = process.env.DATABASE_URL
+  if (!url) throw new Error("Tests need DATABASE_URL")
+  return createDb(url)
+}
+
+export async function resetDb(db: Db): Promise<void> {
+  await db.execute(sql`TRUNCATE readers, works RESTART IDENTITY CASCADE`)
+}
+
+export async function addReader(
+  db: Db,
+  name: string,
+  passwordHash = "unset"
+): Promise<{ id: number; name: string }> {
+  const [reader] = await db
+    .insert(readers)
+    .values({ name, passwordHash })
+    .returning({ id: readers.id, name: readers.name })
+  return reader
+}

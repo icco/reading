@@ -33,10 +33,12 @@
 ### Task 1: Schema, migrations and database client
 
 **Files:**
+
 - Create: `src/lib/db/schema.ts`, `src/lib/db/client.ts`, `src/lib/db/testing.ts`, `src/lib/db/client.test.ts`, `src/instrumentation.ts`, `drizzle.config.ts`, `drizzle/` (generated), `vitest.config.ts`, `vitest.setup.ts`, `.env.example`
 - Modify: `package.json` (name `reading`, description, repository, scripts `test`, `db:generate`), `scripts/start.mjs` (copy `drizzle/` into `.next/standalone`), `Dockerfile` (copy `drizzle/`), `next.config.ts` (`serverExternalPackages: ["postgres"]`), `.github/workflows/ci.yml` (postgres:18-alpine service, `DATABASE_URL`, `pnpm test`)
 
 **Interfaces:**
+
 - Produces: tables `readers(id, name, password_hash, created_at)` with a unique index on `lower(name)`; `sessions(id, token_hash unique, reader_id, expires_at, created_at)`; `works(id, kind work_kind, title, creators, url, isbn, venue, doi, fandom, word_count, created_at)`; `readings(id, work_id, reader_id, started_on date, finished_on date, created_at)`; `notes(id, reading_id, body, created_at)`. Ids are identity integers. `sessions`, `readings` and `notes` cascade from their parents; `readings.reader_id` does not cascade.
 - Produces: `type Db`, `getDb(): Db` (throws without `DATABASE_URL`), `migrate(db: Db): Promise<void>` reading `<cwd>/drizzle`; `testing.ts` exports `testDb(): Db`, `resetDb(db): Promise<void>` (truncates every table, restarts identities), `addReader(db, name, password?): Promise<Reader>`.
 - Produces: `register()` in `instrumentation.ts` migrates on the Node runtime, and on failure logs the error and exits with status 1.
@@ -50,10 +52,12 @@
 ### Task 2: Passwords and the set-password command
 
 **Files:**
+
 - Create: `src/lib/password.ts`, `src/lib/password.test.ts`, `scripts/set-password.ts`, `scripts/set-password.test.ts`
 - Modify: `tsconfig.json` (`allowImportingTsExtensions`), `scripts/start.mjs` and `Dockerfile` (copy `scripts/set-password.ts` and `src/lib/password.ts`), `scripts/smoke.mjs` (assert `.next/standalone/node_modules/postgres/package.json` exists)
 
 **Interfaces:**
+
 - Produces: `MIN_PASSWORD_LENGTH = 12`; `hashPassword(password: string): Promise<string>` returning `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>` with unpadded base64 and a 16-byte random salt; `verifyPassword(password: string, stored: string): Promise<boolean>`, false for any malformed value. `password.ts` imports only `node:crypto`.
 - Produces: `node scripts/set-password.ts <name>` reads the password from standard input (one line), creates the reader or replaces its hash, deletes that reader's sessions, prints `Created <name>` or `Updated <name>`. Exits 1 with a message for a missing name, a password under 12 characters, or no `DATABASE_URL`. It uses `postgres` directly, not Drizzle.
 
@@ -65,9 +69,11 @@
 ### Task 3: Readers, sessions and the sign-in limiter
 
 **Files:**
+
 - Create: `src/lib/readers.ts`, `src/lib/sessions.ts`, `src/lib/rate-limit.ts` and a `.test.ts` beside each
 
 **Interfaces:**
+
 - Produces: `interface Reader { id: number; name: string }`; `findReaderByName(db, name): Promise<(Reader & { passwordHash: string }) | null>` (trimmed, case-insensitive); `listReaders(db): Promise<Reader[]>` by name; `updatePassword(db, readerId, passwordHash): Promise<void>`.
 - Produces: `SESSION_DAYS = 90`; `createSession(db, readerId, now = new Date()): Promise<{ token: string; expiresAt: Date }>` (32 random bytes as base64url, stored as a SHA-256 hex digest, also deletes expired rows); `readerForToken(db, token, now = new Date()): Promise<Reader | null>`; `deleteSession(db, token): Promise<void>`; `deleteOtherSessions(db, readerId, keepToken): Promise<void>`.
 - Produces: `class FailureLimiter { constructor(max = 5, windowMs = 900_000); isBlocked(key, now = Date.now()): boolean; recordFailure(key, now = Date.now()): void; reset(key): void }` and `loginLimiter`.
@@ -78,9 +84,11 @@
 ### Task 4: Works and readings
 
 **Files:**
+
 - Create: `src/lib/validation.ts`, `src/lib/works.ts`, `src/lib/years.ts`, `src/lib/format.ts` and a `.test.ts` beside each
 
 **Interfaces:**
+
 - Produces: `KINDS = ["book", "paper", "fanfic"] as const`, `type Kind`, `parseKind(value: unknown): Kind | null`, `parseId(value: unknown): number | null` (positive integers that fit Postgres `integer`).
 - Produces: `interface WorkInput { kind: Kind; title: string; creators: string; url: string | null; isbn: string | null; venue: string | null; doi: string | null; fandom: string | null; wordCount: number | null }`, `interface ReadingDates { startedOn: string | null; finishedOn: string | null }`.
 - Produces: `parseWork(form: FormData)`, `parseDates(form: FormData)`, `parseNote(form: FormData)`, each returning `{ ok: true; value } | { ok: false; error: string }`. Title 1 to 500 characters, author up to 500, link up to 2000 and `http:` or `https:` only, ISBN, venue, DOI and fandom up to 200, word count an integer from 0 to 100000000, note 1 to 20000 characters. Empty optional fields become null. Fields of another kind are dropped.
@@ -89,16 +97,18 @@
 - Produces: `groupByYear<T extends { finishedOn: string | null }>(rows: T[]): { current: T[]; years: { year: number; rows: T[] }[] }` keeping input order; `formatDay("2026-12-03") === "Dec 3"`, `formatDate("2026-12-03") === "Dec 3, 2026"`.
 
 - [ ] Tests for validation: the limits above at and past each bound; `javascript:alert(1)` and `ftp://x` rejected; `2026-02-30`, `2026-13-01` and `12/03/2026` rejected; a finish before the start rejected, equal dates accepted; a paper's `fandom` dropped; `parseKind("zine")` and `parseId("abc")`, `"0"`, `"1.5"`, `"99999999999"` are null.
-- [ ] Tests for works: adding `The Dispossessed` by `Ursula K. Le Guin` twice, the second as ` the dispossessed ` from Grace, gives one work with two readings and `created: false`; the same title as a paper is a new work; `listLog` order and both filters, with `reader: "nobody"` giving `[]`; `updateReading` and `deleteReading` by the other reader return false and null and change nothing; deleting the last reading deletes the work, deleting one of two does not; `addReading` to work `999999` is null.
+- [ ] Tests for works: adding `The Dispossessed` by `Ursula K. Le Guin` twice, the second as `the dispossessed` from Grace, gives one work with two readings and `created: false`; the same title as a paper is a new work; `listLog` order and both filters, with `reader: "nobody"` giving `[]`; `updateReading` and `deleteReading` by the other reader return false and null and change nothing; deleting the last reading deletes the work, deleting one of two does not; `addReading` to work `999999` is null.
 - [ ] Tests for years: readings finished `2026-01-01`, `2025-12-31` and unfinished give `current` of one, then years `2026` and `2025`.
 - [ ] See them fail, implement, see them pass. Commit.
 
 ### Task 5: Notes
 
 **Files:**
+
 - Create: `src/lib/notes.ts`, `src/lib/notes.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Reader`, `Db`, works from Task 4.
 - Produces: `interface Note { id: number; readingId: number; body: string; createdAt: Date }`; `listNotes(db, viewer: Reader, workId): Promise<Note[]>` oldest first; `addNote(db, readerId, readingId, body): Promise<number | null>` (null unless the reading is the reader's own); `updateNote(db, readerId, noteId, body): Promise<boolean>`; `deleteNote(db, readerId, noteId): Promise<boolean>`.
 
@@ -108,10 +118,12 @@
 ### Task 6: Sign-in, account and site identity
 
 **Files:**
+
 - Create: `src/lib/auth.ts`, `src/app/login/page.tsx`, `src/app/login/actions.ts`, `src/app/account/page.tsx`, `src/app/account/actions.ts`, `src/components/ActionForm.tsx`, `src/components/SubmitButton.tsx`, `playwright.config.ts`, `e2e/global-setup.ts`, `e2e/helpers.ts`, `e2e/auth.spec.ts`
 - Modify: `src/lib/site.ts`, `src/components/Header.tsx`, `src/app/layout.tsx`, `src/app/globals.css`, `package.json` (`test:e2e`), `.gitignore`, `.github/workflows/ci.yml` (install Chromium, `pnpm test:e2e`)
 
 **Interfaces:**
+
 - Produces: `SESSION_COOKIE = "reading_session"`; `currentReader(): Promise<Reader | null>` (cached per request); `requireReader(next?: string): Promise<Reader>` redirecting to `/login?next=<path>`; `startSession(readerId): Promise<void>`; `endSession(): Promise<void>`; `safeNext(value: unknown): string` returning `/` unless the value starts with one `/` and has no backslash.
 - Produces: `interface FormState { error?: string; message?: string }`; `<ActionForm action className>` wrapping `useActionState` and announcing `error` and `message`; `<SubmitButton>`.
 - Produces: actions `signIn(state, form)`, `signOut()`, `changePassword(state, form)`. Messages: `That name and password do not match.`, `Too many attempts. Try again in a few minutes.`, `Your current password is wrong.`, `Use at least 12 characters.`, `Password changed.`
@@ -124,10 +136,12 @@
 ### Task 7: Home page and adding works
 
 **Files:**
+
 - Create: `src/app/add/page.tsx`, `src/app/works/actions.ts`, `src/components/WorkForm.tsx`, `src/components/DateFields.tsx`, `src/components/LogList.tsx`, `src/components/Filters.tsx`, `src/components/KindBadge.tsx`, `e2e/log.spec.ts`
 - Modify: `src/app/page.tsx`
 
 **Interfaces:**
+
 - Consumes: Tasks 4 and 6.
 - Produces: action `addWork(state, form)` redirecting to `/works/<id>`; `<WorkForm action initial submitLabel withDates>` (client) that shows only the chosen kind's fields and keeps entered values after an error; home page with `h1` `Reading log`, a `Reading now` section, an `h2` per year, filter links, and `Nothing here yet.` when empty.
 
@@ -137,10 +151,12 @@
 ### Task 8: Work page, readings and editing
 
 **Files:**
+
 - Create: `src/app/works/[id]/page.tsx`, `src/app/works/[id]/edit/page.tsx`, `src/components/ReadingItem.tsx`, `e2e/work.spec.ts`
 - Modify: `src/app/works/actions.ts`
 
 **Interfaces:**
+
 - Produces: actions `addReading`, `updateReading`, `deleteReading` (to `/` when the work is gone), `updateWork`. The public page shows title, author, kind, link, kind fields and each reading. Signed in it adds a form to log a reading, and edit and delete controls on the reader's own readings only.
 
 - [ ] Write `work.spec.ts`: `/works/abc` and `/works/999999` are 404s; signed out, the page shows the details and no forms; Grace logs her own reading and both names show; Grace sees no edit control on Ada's reading; Ada edits her finish date to `2025-06-01` and the row moves to 2025; Grace renames the work; Ada deletes her reading and the work stays; Grace deletes hers and lands on the home page without it; a title of `<script>alert(1)</script>` shows as text.
@@ -149,10 +165,12 @@
 ### Task 9: Notes on the work page
 
 **Files:**
+
 - Create: `src/components/Markdown.tsx`, `src/components/NoteItem.tsx`, `e2e/notes.spec.ts`
 - Modify: `src/app/works/[id]/page.tsx`, `src/app/works/actions.ts`, `package.json` (`react-markdown`)
 
 **Interfaces:**
+
 - Consumes: Task 5.
 - Produces: actions `addNote`, `updateNote`, `deleteNote`; notes rendered from Markdown under their reading, with edit and delete on the reader's own.
 
@@ -162,6 +180,7 @@
 ### Task 10: Documentation
 
 **Files:**
+
 - Modify: `README.md`, `AGENTS.md`
 
 - [ ] Rewrite `README.md`: what it is, run it locally, create readers with `set-password`, the checks, the environment (`DATABASE_URL`), the image.
