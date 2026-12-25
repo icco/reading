@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { FailureLimiter } from "./rate-limit"
+import { clientAddress, FailureLimiter } from "./rate-limit"
 
 const WINDOW = 900_000
 
@@ -61,5 +61,35 @@ describe("the failure limiter", () => {
     fail(limiter, "ada", 2)
     expect(limiter.isBlocked("ada", 999)).toBe(true)
     expect(limiter.isBlocked("ada", 1000)).toBe(false)
+  })
+})
+
+describe("the client address", () => {
+  it("is the entry the nearest proxy added, the last one", () => {
+    expect(clientAddress("203.0.113.7")).toBe("203.0.113.7")
+    expect(clientAddress("198.51.100.1, 203.0.113.7")).toBe("203.0.113.7")
+    expect(clientAddress(" made up ,  203.0.113.7  ")).toBe("203.0.113.7")
+  })
+
+  it("does not change with entries a client puts in front", () => {
+    const real = clientAddress("203.0.113.7")
+    for (let attempt = 0; attempt < 5; attempt++) {
+      expect(clientAddress(`10.0.0.${attempt}, 203.0.113.7`)).toBe(real)
+    }
+  })
+
+  it("skips empty entries", () => {
+    expect(clientAddress("203.0.113.7, ")).toBe("203.0.113.7")
+    expect(clientAddress("203.0.113.7,,")).toBe("203.0.113.7")
+  })
+
+  it("is unknown without the header", () => {
+    expect(clientAddress(null)).toBe("unknown")
+    expect(clientAddress("")).toBe("unknown")
+    expect(clientAddress(" , ")).toBe("unknown")
+  })
+
+  it("is cut to a hundred characters", () => {
+    expect(clientAddress("a".repeat(500))).toBe("a".repeat(100))
   })
 })

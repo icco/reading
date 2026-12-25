@@ -7,7 +7,7 @@ import type { FormState } from "@/components/ActionForm"
 import { endSession, startSession } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { verifyPassword } from "@/lib/password"
-import { loginLimiter } from "@/lib/rate-limit"
+import { clientAddress, loginLimiter } from "@/lib/rate-limit"
 import { findReaderByName } from "@/lib/readers"
 import { safeNext } from "@/lib/validation"
 
@@ -18,18 +18,14 @@ function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : ""
 }
 
-async function clientAddress(): Promise<string> {
-  const forwarded = (await headers()).get("x-forwarded-for")
-  return forwarded?.split(",")[0].trim() || "unknown"
-}
-
 export async function signIn(
   _state: FormState,
   form: FormData
 ): Promise<FormState> {
   const name = text(form.get("name")).trim().slice(0, MAX_NAME_LENGTH)
   const password = text(form.get("password"))
-  const key = `${await clientAddress()}|${name.toLowerCase()}`
+  const address = clientAddress((await headers()).get("x-forwarded-for"))
+  const key = `${address}|${name.toLowerCase()}`
   if (loginLimiter.isBlocked(key)) {
     return { error: "Too many attempts. Try again in a few minutes." }
   }

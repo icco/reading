@@ -40,3 +40,15 @@ export class FailureLimiter {
 }
 
 export const loginLimiter = new FailureLimiter()
+
+const MAX_ADDRESS_LENGTH = 100
+
+// A client can put anything at the front of X-Forwarded-For. The entry the
+// nearest proxy appended is the last one, so that is the one to count against.
+export function clientAddress(forwardedFor: string | null): string {
+  const entries = (forwardedFor ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+  return entries.at(-1)?.slice(0, MAX_ADDRESS_LENGTH) ?? "unknown"
+}

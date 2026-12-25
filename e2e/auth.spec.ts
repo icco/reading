@@ -57,8 +57,15 @@ test("signing in returns to the page that asked", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0)
 })
 
-for (const next of ["//example.com", "https://example.com", "/\\example.com"]) {
-  test(`signing in does not leave the site for ${next}`, async ({
+for (const next of [
+  "//example.com",
+  "https://example.com",
+  "/\\example.com",
+  "/\t/example.com",
+  "/\n/example.com",
+]) {
+  // Browsers drop tabs and newlines from a URL, which turns these into //example.com.
+  test(`signing in does not leave the site for ${JSON.stringify(next)}`, async ({
     page,
     baseURL,
   }) => {

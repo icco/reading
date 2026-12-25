@@ -186,10 +186,15 @@ export function parseNote(form: FormData): Parsed<string> {
   return result(noteSchema.safeParse(text(form, "body")))
 }
 
-// Where to go after signing in: only paths on this site.
+const HERE = "http://reading.invalid"
+
+// Where to go after signing in: only paths on this site. Browsers drop tabs
+// and newlines and read a backslash as a slash, so "/\t/host" means "//host".
 export function safeNext(value: unknown): string {
-  if (typeof value !== "string") return "/"
-  const local =
-    value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
-  return local ? value : "/"
+  if (typeof value !== "string" || !value.startsWith("/")) return "/"
+  if (/[\s\\\u0000-\u001f\u007f]/.test(value)) return "/"
+  if (!URL.canParse(value, HERE)) return "/"
+  const url = new URL(value, HERE)
+  if (url.origin !== HERE) return "/"
+  return url.pathname + url.search + url.hash
 }

@@ -51,6 +51,8 @@ Playwright needs a browser once: `pnpm exec playwright install chromium`.
 
 CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
 
+Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, takes the address from the last entry of that header, and keeps its counts in memory, so they reset on restart.
+
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
 docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t reading .
