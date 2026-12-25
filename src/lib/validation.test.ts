@@ -1,0 +1,269 @@
+import { describe, expect, it } from "vitest"
+
+import { parseKind } from "./kinds"
+import { parseDates, parseId, parseNote, parseWork } from "./validation"
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData()
+  for (const [name, value] of Object.entries(fields)) data.set(name, value)
+  return data
+}
+
+const book = { kind: "book", title: "The Dispossessed" }
+
+function work(fields: Record<string, string>) {
+  return parseWork(form({ ...book, ...fields }))
+}
+
+describe("parseKind", () => {
+  it.each(["book", "paper", "fanfic"])("accepts %s", (kind) => {
+    expect(parseKind(kind)).toBe(kind)
+  })
+
+  it.each(["zine", "", "Book", undefined, null, 3])("rejects %j", (kind) => {
+    expect(parseKind(kind)).toBeNull()
+  })
+})
+
+describe("parseId", () => {
+  it.each([
+    ["1", 1],
+    ["42", 42],
+    ["2147483647", 2147483647],
+  ])("reads %j", (text, id) => {
+    expect(parseId(text)).toBe(id)
+  })
+
+  it.each([
+    "abc",
+    "0",
+    "1.5",
+    "-1",
+    "01",
+    " 1",
+    "2147483648",
+    "99999999999",
+    "",
+    undefined,
+  ])("rejects %j", (text) => {
+    expect(parseId(text)).toBeNull()
+  })
+})
+
+describe("parseWork", () => {
+  it("trims text and turns empty fields into null", () => {
+    expect(
+      work({ title: "  The Dispossessed ", creators: " Ursula K. Le Guin " })
+    ).toEqual({
+      ok: true,
+      value: {
+        kind: "book",
+        title: "The Dispossessed",
+        creators: "Ursula K. Le Guin",
+        url: null,
+        isbn: null,
+        venue: null,
+        doi: null,
+        fandom: null,
+        wordCount: null,
+      },
+    })
+  })
+
+  it("keeps only the fields of the work's kind", () => {
+    const all = {
+      isbn: "9780061054884",
+      venue: "NeurIPS",
+      doi: "10.5555/3295222",
+      fandom: "Earthsea",
+      wordCount: "12000",
+    }
+    expect(work({ kind: "book", ...all })).toMatchObject({
+      value: {
+        isbn: "9780061054884",
+        venue: null,
+        doi: null,
+        fandom: null,
+        wordCount: null,
+      },
+    })
+    expect(work({ kind: "paper", ...all })).toMatchObject({
+      value: {
+        isbn: null,
+        venue: "NeurIPS",
+        doi: "10.5555/3295222",
+        fandom: null,
+        wordCount: null,
+      },
+    })
+    expect(work({ kind: "fanfic", ...all })).toMatchObject({
+      value: {
+        isbn: null,
+        venue: null,
+        doi: null,
+        fandom: "Earthsea",
+        wordCount: 12000,
+      },
+    })
+  })
+
+  it("needs a known kind", () => {
+    expect(work({ kind: "zine" })).toEqual({
+      ok: false,
+      error: "Choose book, paper or fanfic.",
+    })
+  })
+
+  it("needs a title", () => {
+    expect(work({ title: "   " })).toEqual({
+      ok: false,
+      error: "Give it a title.",
+    })
+    expect(parseWork(form({ kind: "book" }))).toMatchObject({ ok: false })
+  })
+
+  it("limits the title to 500 characters", () => {
+    expect(work({ title: "a".repeat(500) }).ok).toBe(true)
+    expect(work({ title: "a".repeat(501) })).toEqual({
+      ok: false,
+      error: "Keep the title under 500 characters.",
+    })
+  })
+
+  it("limits the author to 500 characters", () => {
+    expect(work({ creators: "a".repeat(500) }).ok).toBe(true)
+    expect(work({ creators: "a".repeat(501) })).toMatchObject({ ok: false })
+  })
+
+  it("limits the short fields to 200 characters", () => {
+    expect(work({ isbn: "1".repeat(200) }).ok).toBe(true)
+    expect(work({ isbn: "1".repeat(201) })).toMatchObject({ ok: false })
+    expect(work({ kind: "paper", venue: "v".repeat(201) }).ok).toBe(false)
+    expect(work({ kind: "paper", doi: "d".repeat(201) }).ok).toBe(false)
+    expect(work({ kind: "fanfic", fandom: "f".repeat(201) }).ok).toBe(false)
+  })
+
+  it.each(["https://example.com/a?b=c#d", "http://example.com"])(
+    "accepts the link %s",
+    (url) => {
+      expect(work({ url })).toMatchObject({ ok: true, value: { url } })
+    }
+  )
+
+  it.each([
+    "javascript:alert(1)",
+    "JAVASCRIPT:alert(1)",
+    "ftp://example.com",
+    "data:text/html,hi",
+    "example.com",
+    "//example.com",
+    "https://",
+  ])("rejects the link %s", (url) => {
+    expect(work({ url })).toEqual({
+      ok: false,
+      error: "Links must start with http:// or https://.",
+    })
+  })
+
+  it("limits the link to 2000 characters", () => {
+    const base = "https://example.com/"
+    expect(work({ url: base + "a".repeat(2000 - base.length) }).ok).toBe(true)
+    expect(work({ url: base + "a".repeat(2001 - base.length) }).ok).toBe(false)
+  })
+
+  it.each([
+    ["0", 0],
+    ["12000", 12000],
+    ["12,000", 12000],
+    ["100000000", 100000000],
+  ])("reads the word count %j", (wordCount, expected) => {
+    expect(work({ kind: "fanfic", wordCount })).toMatchObject({
+      value: { wordCount: expected },
+    })
+  })
+
+  it.each(["100000001", "-1", "1.5", "lots", "1e3"])(
+    "rejects the word count %j",
+    (wordCount) => {
+      expect(work({ kind: "fanfic", wordCount })).toEqual({
+        ok: false,
+        error: "Word count must be a whole number up to 100,000,000.",
+      })
+    }
+  )
+})
+
+describe("parseDates", () => {
+  it("reads both dates", () => {
+    expect(
+      parseDates(form({ startedOn: "2026-11-20", finishedOn: "2026-12-03" }))
+    ).toEqual({
+      ok: true,
+      value: { startedOn: "2026-11-20", finishedOn: "2026-12-03" },
+    })
+  })
+
+  it("treats missing and empty dates as not set", () => {
+    const empty = { ok: true, value: { startedOn: null, finishedOn: null } }
+    expect(parseDates(form({}))).toEqual(empty)
+    expect(parseDates(form({ startedOn: "", finishedOn: " " }))).toEqual(empty)
+  })
+
+  it("accepts a leap day and the same day twice", () => {
+    expect(
+      parseDates(form({ startedOn: "2024-02-29", finishedOn: "2024-02-29" })).ok
+    ).toBe(true)
+  })
+
+  it.each([
+    "2026-02-30",
+    "2025-02-29",
+    "2026-13-01",
+    "2026-00-10",
+    "12/03/2026",
+    "2026-1-2",
+    "yesterday",
+    "1899-12-31",
+    "2101-01-01",
+  ])("rejects the date %s", (finishedOn) => {
+    expect(parseDates(form({ finishedOn }))).toEqual({
+      ok: false,
+      error: "Dates look like 2026-12-03.",
+    })
+    expect(parseDates(form({ startedOn: finishedOn })).ok).toBe(false)
+  })
+
+  it("rejects a finish before the start", () => {
+    expect(
+      parseDates(form({ startedOn: "2026-12-03", finishedOn: "2026-12-02" }))
+    ).toEqual({
+      ok: false,
+      error: "The finish date cannot be before the start date.",
+    })
+  })
+})
+
+describe("parseNote", () => {
+  it("trims the note", () => {
+    expect(parseNote(form({ body: "  Anarres is cold.\n" }))).toEqual({
+      ok: true,
+      value: "Anarres is cold.",
+    })
+  })
+
+  it("needs some text", () => {
+    expect(parseNote(form({ body: " \n " }))).toEqual({
+      ok: false,
+      error: "Write something first.",
+    })
+    expect(parseNote(form({})).ok).toBe(false)
+  })
+
+  it("limits a note to 20000 characters", () => {
+    expect(parseNote(form({ body: "a".repeat(20000) })).ok).toBe(true)
+    expect(parseNote(form({ body: "a".repeat(20001) }))).toEqual({
+      ok: false,
+      error: "Keep a note under 20000 characters.",
+    })
+  })
+})
