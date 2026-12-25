@@ -80,7 +80,7 @@ Signed in, a reader can:
 
 These are implementation calls, not decisions Nat made.
 
-- Readers are rows in the database. There is no sign-up page. An operator creates a reader or resets a password with `node scripts/set-password.ts <name>`, which reads the password from standard input and ships in the image.
+- Readers are rows in the database. There is no sign-up page. An operator creates a reader or resets a password with `node set-password.mjs <name>` in the image (`node scripts/set-password.ts <name>` in a checkout), which reads the password from standard input.
 - Passwords are at least 12 characters, hashed with Argon2id from `node:crypto`.
 - A session is a random token in an HttpOnly, SameSite=Lax cookie (Secure in production), stored hashed in Postgres, valid for 90 days. Changing a password ends that reader's other sessions.
 - Sign-in is limited to five failures per name and address in fifteen minutes.
