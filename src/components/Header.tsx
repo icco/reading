@@ -1,13 +1,21 @@
 import Logo from "@icco/react-common/Logo"
-import { SiteHeader } from "@icco/react-common/SiteHeader"
+import { type NavLink, SiteHeader } from "@icco/react-common/SiteHeader"
 import Link from "next/link"
 
+import { currentReader } from "@/lib/auth"
 import { site } from "@/lib/site"
 
-export function Header() {
+const signedOut: NavLink[] = [{ name: "Sign in", href: "/login" }]
+const signedIn: NavLink[] = [
+  { name: "Add", href: "/add" },
+  { name: "Account", href: "/account" },
+]
+
+export async function Header() {
+  const reader = await currentReader()
   return (
     <SiteHeader
-      links={site.navigation}
+      links={[...site.navigation, ...(reader ? signedIn : signedOut)]}
       brand={
         <Link
           href="/"

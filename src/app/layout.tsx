@@ -44,7 +44,11 @@ export default async function RootLayout({
           {site.analyticsPath && (
             <WebVitals analyticsPath={site.analyticsPath} />
           )}
-          <main id="main" tabIndex={-1} className="flex-1">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[800px] flex-1 px-4 py-8"
+          >
             {children}
           </main>
           <Footer sourceRepo={site.repository} {...site.footer} />

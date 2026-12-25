@@ -185,3 +185,11 @@ export function parseDates(form: FormData): Parsed<ReadingDates> {
 export function parseNote(form: FormData): Parsed<string> {
   return result(noteSchema.safeParse(text(form, "body")))
 }
+
+// Where to go after signing in: only paths on this site.
+export function safeNext(value: unknown): string {
+  if (typeof value !== "string") return "/"
+  const local =
+    value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
+  return local ? value : "/"
+}

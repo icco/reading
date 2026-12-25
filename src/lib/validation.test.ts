@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { parseKind } from "./kinds"
-import { parseDates, parseId, parseNote, parseWork } from "./validation"
+import {
+  parseDates,
+  parseId,
+  parseNote,
+  parseWork,
+  safeNext,
+} from "./validation"
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData()
@@ -265,5 +271,29 @@ describe("parseNote", () => {
       ok: false,
       error: "Keep a note under 20000 characters.",
     })
+  })
+})
+
+describe("safeNext", () => {
+  it.each(["/", "/account", "/works/3?x=1#notes", "/add"])(
+    "keeps the local path %s",
+    (path) => {
+      expect(safeNext(path)).toBe(path)
+    }
+  )
+
+  it.each([
+    "//example.com",
+    "https://example.com",
+    "/\\example.com",
+    "/a\\b",
+    "account",
+    "",
+    "javascript:alert(1)",
+    undefined,
+    null,
+    7,
+  ])("sends %j home", (path) => {
+    expect(safeNext(path)).toBe("/")
   })
 })
