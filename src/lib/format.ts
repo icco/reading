@@ -36,8 +36,23 @@ export function describeDates(dates: {
   return "Reading now"
 }
 
+const DOI_LINK = /^\s*https?:\/\/(dx\.)?doi\.org\//i
+
+function unescaped(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch (error) {
+    // A percent sign that is no escape: keep the text as typed.
+    if (error instanceof URIError) return text
+    throw error
+  }
+}
+
+// A pasted doi.org link arrives escaped already; a bare DOI is taken as typed.
 export function doiUrl(doi: string): string {
-  const bare = doi.replace(/^\s*(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, "")
+  const bare = DOI_LINK.test(doi)
+    ? unescaped(doi.replace(DOI_LINK, ""))
+    : doi.replace(/^\s*doi:\s*/i, "")
   const path = bare.split("/").map(encodeURIComponent).join("/")
   return `https://doi.org/${path}`
 }
