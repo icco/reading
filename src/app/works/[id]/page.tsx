@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/SubmitButton"
 import { WorkFacts } from "@/components/WorkFacts"
 import { currentReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
+import { listNotes, type Note } from "@/lib/notes"
 import { parseId } from "@/lib/validation"
 import { getWork } from "@/lib/works"
 
@@ -38,6 +39,9 @@ export default async function WorkPage({ params }: Props) {
   const work = await loadWork((await params).id)
   if (!work) notFound()
   const reader = await currentReader()
+  const notes = reader ? await listNotes(getDb(), reader, work.id) : null
+  const notesFor = (readingId: number): Note[] | null =>
+    notes && notes.filter((note) => note.readingId === readingId)
   return (
     <>
       <h1>{work.title}</h1>
@@ -60,6 +64,7 @@ export default async function WorkPage({ params }: Props) {
             <ReadingItem
               key={reading.id}
               reading={reading}
+              notes={notesFor(reading.id)}
               own={reader?.id === reading.readerId}
               only={work.readings.length === 1}
             />

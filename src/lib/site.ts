@@ -7,6 +7,8 @@ export const site = {
   repository: "https://github.com/icco/reading",
   navigation: [] satisfies NavLink[],
   analyticsPath: "",
+  // Note timestamps are shown in this zone.
+  timeZone: "America/New_York",
   footer: {
     showRecurseCenter: true,
     showPrivacyPolicy: true,

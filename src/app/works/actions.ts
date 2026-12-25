@@ -6,7 +6,8 @@ import { redirect } from "next/navigation"
 import type { FormState } from "@/components/ActionForm"
 import { requireReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
-import { parseDates, parseId, parseWork } from "@/lib/validation"
+import * as notes from "@/lib/notes"
+import { parseDates, parseId, parseNote, parseWork } from "@/lib/validation"
 import { type WorkFormState, workValues } from "@/lib/work-form"
 import * as works from "@/lib/works"
 
@@ -89,4 +90,44 @@ export async function deleteReading(form: FormData): Promise<void> {
       : await works.deleteReading(getDb(), reader.id, readingId)
   revalidatePath("/", "layout")
   if (!deleted || deleted.workDeleted) redirect("/")
+}
+
+export async function addNote(
+  _state: FormState,
+  form: FormData
+): Promise<FormState> {
+  const reader = await requireReader()
+  const body = parseNote(form)
+  if (!body.ok) return { error: body.error }
+  const readingId = parseId(form.get("readingId"))
+  const noteId =
+    readingId === null
+      ? null
+      : await notes.addNote(getDb(), reader.id, readingId, body.value)
+  if (noteId === null) return { error: "That reading is not yours to add to." }
+  revalidatePath("/", "layout")
+  return {}
+}
+
+export async function updateNote(
+  _state: FormState,
+  form: FormData
+): Promise<FormState> {
+  const reader = await requireReader()
+  const body = parseNote(form)
+  if (!body.ok) return { error: body.error }
+  const noteId = parseId(form.get("noteId"))
+  const updated =
+    noteId !== null &&
+    (await notes.updateNote(getDb(), reader.id, noteId, body.value))
+  if (!updated) return { error: "That note is not yours to change." }
+  revalidatePath("/", "layout")
+  return {}
+}
+
+export async function deleteNote(form: FormData): Promise<void> {
+  const reader = await requireReader()
+  const noteId = parseId(form.get("noteId"))
+  if (noteId !== null) await notes.deleteNote(getDb(), reader.id, noteId)
+  revalidatePath("/", "layout")
 }

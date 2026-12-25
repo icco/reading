@@ -4,6 +4,8 @@
 /* Loading constructs these class names dynamically. */
 @source inline("loading-{xs,sm,md,lg}");
 
+@plugin "@tailwindcss/typography";
+
 @plugin "daisyui" {
   themes:
     light --default,

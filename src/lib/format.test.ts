@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { describeDates, doiUrl, hostOf } from "./format"
+import { describeDates, doiUrl, formatMoment, hostOf } from "./format"
 
 describe("describeDates", () => {
   it("gives the span when both dates are set", () => {
@@ -51,5 +51,13 @@ describe("hostOf", () => {
 
   it("falls back to the text for something that is not a link", () => {
     expect(hostOf("not a link")).toBe("not a link")
+  })
+})
+
+describe("formatMoment", () => {
+  it("shows the day in the given time zone", () => {
+    const late = new Date("2026-12-04T02:30:00Z")
+    expect(formatMoment(late, "America/New_York")).toBe("Dec 3, 2026")
+    expect(formatMoment(late, "UTC")).toBe("Dec 4, 2026")
   })
 })

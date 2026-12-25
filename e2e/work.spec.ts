@@ -5,7 +5,7 @@ import { addWork, resetDatabase, signIn } from "./helpers"
 let book = ""
 
 function readings(page: Page) {
-  return page.getByRole("region", { name: "Readings" }).getByRole("listitem")
+  return page.getByRole("region", { name: "Readings" }).locator("> ul > li")
 }
 
 function reading(page: Page, reader: string) {

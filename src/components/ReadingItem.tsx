@@ -1,17 +1,23 @@
-import { deleteReading, updateReading } from "@/app/works/actions"
+import { addNote, deleteReading, updateReading } from "@/app/works/actions"
 import { describeDates } from "@/lib/format"
+import type { Note } from "@/lib/notes"
 import type { WorkReading } from "@/lib/works"
 
 import { ActionForm } from "./ActionForm"
 import { DateFields } from "./DateFields"
+import { Field } from "./Field"
+import { NoteItem } from "./NoteItem"
 import { SubmitButton } from "./SubmitButton"
 
 export function ReadingItem({
   reading,
+  notes,
   own,
   only,
 }: {
   reading: WorkReading
+  // null for visitors: notes are only loaded for a signed-in reader.
+  notes: Note[] | null
   own: boolean
   only: boolean
 }) {
@@ -21,8 +27,38 @@ export function ReadingItem({
         <span className="font-medium">{reading.reader}</span>{" "}
         <span className="opacity-80">{describeDates(reading)}</span>
       </p>
+      {notes && notes.length > 0 && (
+        <div className="mt-3 flex flex-col gap-3">
+          {notes.map((note) => (
+            <NoteItem key={note.id} note={note} own={own} />
+          ))}
+        </div>
+      )}
       {own && (
-        <div className="mt-2 flex flex-col gap-2 text-sm">
+        <div className="mt-3 flex flex-col gap-2 text-sm">
+          <details>
+            <summary className="cursor-pointer">Add a note</summary>
+            <ActionForm action={addNote} className="mt-3 flex flex-col gap-3">
+              <input type="hidden" name="readingId" value={reading.id} />
+              <Field
+                label="New note"
+                hint="Markdown works. Only signed-in readers see notes."
+              >
+                <textarea
+                  name="body"
+                  required
+                  maxLength={20000}
+                  rows={6}
+                  className="textarea w-full"
+                />
+              </Field>
+              <div>
+                <SubmitButton className="btn btn-primary btn-sm">
+                  Save note
+                </SubmitButton>
+              </div>
+            </ActionForm>
+          </details>
           <details>
             <summary className="cursor-pointer">Edit dates</summary>
             <ActionForm
