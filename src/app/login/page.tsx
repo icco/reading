@@ -1,0 +1,52 @@
+import type { Metadata } from "next"
+import { redirect } from "next/navigation"
+
+import { ActionForm } from "@/components/ActionForm"
+import { SubmitButton } from "@/components/SubmitButton"
+import { currentReader } from "@/lib/auth"
+import { safeNext } from "@/lib/validation"
+
+import { signIn } from "./actions"
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  robots: { index: false },
+}
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>
+}) {
+  const next = safeNext((await searchParams).next)
+  if (await currentReader()) redirect(next)
+  return (
+    <>
+      <h1>Sign in</h1>
+      <ActionForm action={signIn} className="mt-6 flex max-w-sm flex-col gap-4">
+        <input type="hidden" name="next" value={next} />
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium">Name</span>
+          <input
+            name="name"
+            autoComplete="username"
+            required
+            maxLength={50}
+            className="input w-full"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium">Password</span>
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            className="input w-full"
+          />
+        </label>
+        <SubmitButton>Sign in</SubmitButton>
+      </ActionForm>
+    </>
+  )
+}

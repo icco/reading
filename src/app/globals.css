@@ -4,6 +4,8 @@
 /* Loading constructs these class names dynamically. */
 @source inline("loading-{xs,sm,md,lg}");
 
+@plugin "@tailwindcss/typography";
+
 @plugin "daisyui" {
   themes:
     light --default,
@@ -11,6 +13,31 @@
 }
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --color-link: var(--color-primary);
+  --font-sans: "Avenir Next", Avenir, ui-sans-serif, system-ui, sans-serif;
+  --color-link: #265c83;
+}
+
+[data-theme="dark"] {
+  --color-link: #8fc1e3;
+}
+
+@layer base {
+  body {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  h1 {
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  main a:not(.btn) {
+    color: var(--color-link);
+  }
+
+  main a:not(.btn):hover {
+    text-decoration: underline;
+  }
 }
