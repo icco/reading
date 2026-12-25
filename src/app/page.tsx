@@ -1,22 +1,39 @@
 import type { Metadata } from "next"
 
+import { Filters } from "@/components/Filters"
+import { LogList } from "@/components/LogList"
+import { getDb } from "@/lib/db/client"
+import { parseKind } from "@/lib/kinds"
+import { listReaders } from "@/lib/readers"
 import { site } from "@/lib/site"
+import { listLog } from "@/lib/works"
 
 export const metadata: Metadata = { alternates: { canonical: "/" } }
 
-export default function Home() {
+const MAX_NAME_LENGTH = 50
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const params = await searchParams
+  const kind = parseKind(params.kind) ?? undefined
+  const reader =
+    typeof params.reader === "string" && params.reader
+      ? params.reader.slice(0, MAX_NAME_LENGTH).toLowerCase()
+      : undefined
+  const db = getDb()
+  const [readers, rows] = await Promise.all([
+    listReaders(db),
+    listLog(db, { reader, kind }),
+  ])
   return (
-    <div className="grid place-items-center px-6 py-20">
-      <div className="max-w-2xl space-y-6 text-center">
-        <p className="badge badge-outline">Made with care</p>
-        <h1 className="text-5xl font-bold tracking-tight sm:text-7xl">
-          {site.name}
-        </h1>
-        <p className="text-xl text-base-content/70">{site.description}</p>
-        <p className="text-sm text-base-content/60">
-          Something lovely is on its way.
-        </p>
-      </div>
-    </div>
+    <>
+      <h1>Reading log</h1>
+      <p className="mt-2 opacity-80">{site.description}</p>
+      <Filters readers={readers} reader={reader} kind={kind} />
+      <LogList rows={rows} />
+    </>
   )
 }

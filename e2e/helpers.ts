@@ -47,3 +47,29 @@ export async function signIn(
   await fillSignIn(page, name, password)
   await expect(page.getByRole("link", { name: "Account" })).toBeVisible()
 }
+
+export interface NewWork {
+  kind?: "Book" | "Paper" | "Fanfic"
+  title: string
+  author?: string
+  started?: string
+  finished?: string
+}
+
+export async function fillWork(page: Page, work: NewWork) {
+  if (work.kind)
+    await page.getByLabel("Kind").selectOption({ label: work.kind })
+  await page.getByLabel("Title").fill(work.title)
+  if (work.author) await page.getByLabel("Author").fill(work.author)
+  if (work.started) await page.getByLabel("Started").fill(work.started)
+  if (work.finished) await page.getByLabel("Finished").fill(work.finished)
+}
+
+// Adds a work with the signed-in reader's reading and returns its page path.
+export async function addWork(page: Page, work: NewWork): Promise<string> {
+  await page.goto("/add")
+  await fillWork(page, work)
+  await page.getByRole("button", { name: "Add to the log" }).click()
+  await expect(page).toHaveURL(/\/works\/\d+$/)
+  return new URL(page.url()).pathname
+}
