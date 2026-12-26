@@ -1,14 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { readers } from "./db/schema"
+import { notes, readers, readings, works } from "./db/schema"
 import { addReader, makePublic, resetDb, testDb } from "./db/testing"
+import { addNote } from "./notes"
 import {
   createReader,
+  deleteReader,
   findReaderByName,
   getReaderPage,
   readerPath,
+  setPublic,
   updatePassword,
 } from "./readers"
+import { createSession, readerForToken } from "./sessions"
+import { addWorkWithReading, getWork } from "./works"
 
 const db = testDb()
 
@@ -114,5 +119,66 @@ describe("creating a reader", () => {
     )
     expect(made.filter((reader) => reader !== null)).toHaveLength(1)
     expect(await db.select().from(readers)).toHaveLength(1)
+  })
+})
+
+describe("a reader's visibility", () => {
+  it("is switched on and off for that reader only", async () => {
+    const ada = await addReader(db, "Ada")
+    await addReader(db, "Grace")
+    await setPublic(db, ada.id, true)
+    expect((await findReaderByName(db, "Ada"))?.isPublic).toBe(true)
+    expect((await findReaderByName(db, "Grace"))?.isPublic).toBe(false)
+    await setPublic(db, ada.id, false)
+    expect((await findReaderByName(db, "Ada"))?.isPublic).toBe(false)
+  })
+})
+
+describe("deleting a reader", () => {
+  const book = {
+    kind: "book" as const,
+    title: "The Dispossessed",
+    creators: "Ursula K. Le Guin",
+    url: null,
+    isbn: null,
+    venue: null,
+    doi: null,
+    fandom: null,
+    wordCount: null,
+  }
+  const none = { startedOn: null, finishedOn: null }
+
+  async function withLog(name: string) {
+    const reader = await addReader(db, name)
+    const { workId } = await addWorkWithReading(db, reader.id, book, none)
+    const [reading] = (await getWork(db, workId))!.readings
+    await addNote(db, reader.id, reading.id, `a note by ${name}`)
+    const { token } = await createSession(db, reader.id)
+    return { ...reader, workId, token }
+  }
+
+  it("removes their works, readings, notes and sessions with them", async () => {
+    const ada = await withLog("Ada")
+    const grace = await withLog("Grace")
+    expect(await deleteReader(db, ada.id)).toBe(true)
+    expect(await findReaderByName(db, "Ada")).toBeNull()
+    expect(await getWork(db, ada.workId)).toBeNull()
+    expect(await readerForToken(db, ada.token)).toBeNull()
+    expect(await db.select().from(works)).toHaveLength(1)
+    expect(await db.select().from(readings)).toHaveLength(1)
+    expect((await db.select().from(notes)).map((note) => note.body)).toEqual([
+      "a note by Grace",
+    ])
+    expect(await readerForToken(db, grace.token)).toMatchObject({
+      name: "Grace",
+    })
+    expect(await db.select().from(readers)).toHaveLength(1)
+  })
+
+  it("is false for a reader who is not there", async () => {
+    const ada = await withLog("Ada")
+    expect(await deleteReader(db, 999999)).toBe(false)
+    expect(await deleteReader(db, ada.id)).toBe(true)
+    expect(await deleteReader(db, ada.id)).toBe(false)
   })
 })

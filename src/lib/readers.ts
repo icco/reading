@@ -70,6 +70,24 @@ export async function createReader(
   return reader ?? null
 }
 
+export async function setPublic(
+  db: Db,
+  readerId: number,
+  isPublic: boolean
+): Promise<void> {
+  await db.update(readers).set({ isPublic }).where(eq(readers.id, readerId))
+}
+
+// The database removes the reader's works, readings, notes and sessions with
+// them. False when there was no such reader.
+export async function deleteReader(db: Db, readerId: number): Promise<boolean> {
+  const deleted = await db
+    .delete(readers)
+    .where(eq(readers.id, readerId))
+    .returning({ id: readers.id })
+  return deleted.length > 0
+}
+
 export async function updatePassword(
   db: Db,
   readerId: number,
