@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { readers } from "./db/schema"
@@ -8,28 +8,85 @@ export interface Reader {
   name: string
 }
 
+export interface StoredReader extends Reader {
+  passwordHash: string
+  isPublic: boolean
+}
+
+export interface ReaderPage extends Reader {
+  isPublic: boolean
+  own: boolean
+}
+
+// The address of a reader's log. Names are unique whatever their case.
+export function readerPath(name: string): string {
+  return `/readers/${encodeURIComponent(name.toLowerCase())}`
+}
+
 export async function findReaderByName(
   db: Db,
   name: string
-): Promise<(Reader & { passwordHash: string }) | null> {
+): Promise<StoredReader | null> {
   const trimmed = name.trim()
-  if (!trimmed) return null
+  // Postgres cannot hold a NUL, so no reader has one in their name.
+  if (!trimmed || trimmed.includes("\u0000")) return null
   const [reader] = await db
     .select({
       id: readers.id,
       name: readers.name,
       passwordHash: readers.passwordHash,
+      isPublic: readers.isPublic,
     })
     .from(readers)
     .where(sql`lower(${readers.name}) = lower(${trimmed})`)
   return reader ?? null
 }
 
-export async function listReaders(db: Db): Promise<Reader[]> {
-  return db
-    .select({ id: readers.id, name: readers.name })
-    .from(readers)
-    .orderBy(asc(readers.name))
+// The one place that decides who may see a reader's log: anyone when it is
+// public, otherwise only the reader. A hidden log looks like a missing one.
+export async function getReaderPage(
+  db: Db,
+  viewer: Reader | null,
+  name: string
+): Promise<ReaderPage | null> {
+  const reader = await findReaderByName(db, name)
+  if (!reader) return null
+  const own = reader.id === viewer?.id
+  if (!reader.isPublic && !own) return null
+  return { id: reader.id, name: reader.name, isPublic: reader.isPublic, own }
+}
+
+// Null when the name is taken, whatever its case. The database decides, so
+// two sign-ups for one name at once cannot both get it.
+export async function createReader(
+  db: Db,
+  name: string,
+  passwordHash: string
+): Promise<Reader | null> {
+  const [reader] = await db
+    .insert(readers)
+    .values({ name, passwordHash })
+    .onConflictDoNothing()
+    .returning({ id: readers.id, name: readers.name })
+  return reader ?? null
+}
+
+export async function setPublic(
+  db: Db,
+  readerId: number,
+  isPublic: boolean
+): Promise<void> {
+  await db.update(readers).set({ isPublic }).where(eq(readers.id, readerId))
+}
+
+// The database removes the reader's works, readings, notes and sessions with
+// them. False when there was no such reader.
+export async function deleteReader(db: Db, readerId: number): Promise<boolean> {
+  const deleted = await db
+    .delete(readers)
+    .where(eq(readers.id, readerId))
+    .returning({ id: readers.id })
+  return deleted.length > 0
 }
 
 export async function updatePassword(

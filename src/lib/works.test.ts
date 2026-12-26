@@ -1,18 +1,18 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { notes, readings, works } from "./db/schema"
-import { addReader, resetDb, testDb } from "./db/testing"
+import { addReader, makePublic, resetDb, testDb } from "./db/testing"
 import type { Reader } from "./readers"
 import type { WorkInput } from "./validation"
 import {
   addReading,
   addWorkWithReading,
   deleteReading,
-  editWork,
+  editOwnWork,
+  getVisibleWork,
   getWork,
-  listLog,
+  listReadings,
   updateReading,
-  updateWork,
 } from "./works"
 
 const db = testDb()
@@ -56,17 +56,16 @@ describe("adding a work", () => {
     expect(await getWork(db, workId)).toEqual({
       ...input({ url: "https://example.com", isbn: "9780061054884" }),
       id: workId,
-      readings: [
-        { id: expect.any(Number), readerId: ada.id, reader: "Ada", ...dates },
-      ],
+      owner: { id: ada.id, name: "Ada" },
+      readings: [{ id: expect.any(Number), ...dates }],
     })
   })
 
-  it("adds a reading to a matching work instead of a second work", async () => {
+  it("adds a reading to the reader's own matching work", async () => {
     const first = await addWorkWithReading(db, ada.id, input(), none)
     const second = await addWorkWithReading(
       db,
-      grace.id,
+      ada.id,
       input({ title: " the dispossessed ", creators: "URSULA K. LE GUIN" }),
       none
     )
@@ -74,10 +73,19 @@ describe("adding a work", () => {
     expect(await db.select().from(works)).toHaveLength(1)
     const work = await getWork(db, first.workId)
     expect(work?.title).toBe("The Dispossessed")
-    expect(work?.readings.map((reading) => reading.reader)).toEqual([
-      "Ada",
-      "Grace",
-    ])
+    expect(work?.readings).toHaveLength(2)
+  })
+
+  it("gives another reader their own work for the same title", async () => {
+    const hers = await addWorkWithReading(db, ada.id, input(), none)
+    const mine = await addWorkWithReading(db, grace.id, input(), none)
+    expect(mine.created).toBe(true)
+    expect(mine.workId).not.toBe(hers.workId)
+    expect((await getWork(db, hers.workId))?.readings).toHaveLength(1)
+    expect((await getWork(db, mine.workId))?.owner).toEqual({
+      id: grace.id,
+      name: "Grace",
+    })
   })
 
   it("treats another kind or author as a different work", async () => {
@@ -99,7 +107,7 @@ describe("adding a work", () => {
   })
 })
 
-describe("the log", () => {
+describe("a reader's log", () => {
   async function seed() {
     await addWorkWithReading(db, ada.id, input(), {
       startedOn: null,
@@ -107,7 +115,7 @@ describe("the log", () => {
     })
     await addWorkWithReading(
       db,
-      grace.id,
+      ada.id,
       input({
         kind: "paper",
         title: "Attention Is All You Need",
@@ -121,20 +129,23 @@ describe("the log", () => {
       input({ kind: "fanfic", title: "A Fic", creators: "someone" }),
       { startedOn: null, finishedOn: "2025-12-31" }
     )
-    await addWorkWithReading(db, grace.id, input(), {
-      startedOn: null,
-      finishedOn: "2026-03-05",
-    })
+    await addWorkWithReading(
+      db,
+      ada.id,
+      input({ title: "Piranesi", creators: "Susanna Clarke" }),
+      { startedOn: null, finishedOn: "2026-03-05" }
+    )
+    await addWorkWithReading(db, grace.id, input({ title: "Hers" }), none)
   }
 
   it("lists unfinished readings first, then the newest finish", async () => {
     await seed()
-    const log = await listLog(db)
-    expect(log.map((row) => [row.title, row.reader, row.finishedOn])).toEqual([
-      ["Attention Is All You Need", "Grace", null],
-      ["The Dispossessed", "Grace", "2026-03-05"],
-      ["The Dispossessed", "Ada", "2026-03-05"],
-      ["A Fic", "Ada", "2025-12-31"],
+    const log = await listReadings(db, ada.id)
+    expect(log.map((row) => [row.title, row.finishedOn])).toEqual([
+      ["Attention Is All You Need", null],
+      ["Piranesi", "2026-03-05"],
+      ["The Dispossessed", "2026-03-05"],
+      ["A Fic", "2025-12-31"],
     ])
     expect(log[0]).toEqual({
       readingId: expect.any(Number),
@@ -142,34 +153,26 @@ describe("the log", () => {
       kind: "paper",
       title: "Attention Is All You Need",
       creators: "",
-      reader: "Grace",
       startedOn: null,
       finishedOn: null,
     })
   })
 
-  it("filters by reader whatever the case", async () => {
+  it("holds only that reader's readings", async () => {
     await seed()
-    const log = await listLog(db, { reader: "ADA" })
-    expect(log.map((row) => row.title)).toEqual(["The Dispossessed", "A Fic"])
+    const log = await listReadings(db, grace.id)
+    expect(log.map((row) => row.title)).toEqual(["Hers"])
   })
 
   it("filters by kind", async () => {
     await seed()
-    const log = await listLog(db, { kind: "fanfic" })
+    const log = await listReadings(db, ada.id, "fanfic")
     expect(log.map((row) => row.title)).toEqual(["A Fic"])
+    expect(await listReadings(db, grace.id, "fanfic")).toEqual([])
   })
 
-  it("combines both filters", async () => {
-    await seed()
-    expect(await listLog(db, { reader: "grace", kind: "book" })).toHaveLength(1)
-    expect(await listLog(db, { reader: "grace", kind: "fanfic" })).toEqual([])
-  })
-
-  it("is empty for a reader nobody has heard of", async () => {
-    await seed()
-    expect(await listLog(db, { reader: "nobody" })).toEqual([])
-    expect(await listLog(db, { reader: "%" })).toEqual([])
+  it("is empty for a reader with no readings", async () => {
+    expect(await listReadings(db, ada.id)).toEqual([])
   })
 })
 
@@ -177,16 +180,42 @@ describe("a work", () => {
   it("is null when it does not exist", async () => {
     expect(await getWork(db, 999999)).toBeNull()
   })
+})
 
-  it("can have its details changed", async () => {
-    const { workId } = await addWorkWithReading(db, ada.id, input(), none)
-    const changed = input({ title: "The Dispossessed: An Ambiguous Utopia" })
-    expect(await updateWork(db, workId, changed)).toBe(true)
-    expect(await getWork(db, workId)).toMatchObject(changed)
+describe("seeing a work", () => {
+  async function seed() {
+    const hers = await addWorkWithReading(db, ada.id, input(), none)
+    const open = await addWorkWithReading(db, grace.id, input(), none)
+    await makePublic(db, grace.id)
+    return { hers: hers.workId, open: open.workId }
+  }
+
+  it("lets a private reader see their own", async () => {
+    const { hers } = await seed()
+    expect(await getVisibleWork(db, ada, hers)).toMatchObject({
+      id: hers,
+      owner: { id: ada.id, name: "Ada" },
+    })
   })
 
-  it("reports a change to a work that does not exist", async () => {
-    expect(await updateWork(db, 999999, input())).toBe(false)
+  it("hides a private reader's work from everyone else", async () => {
+    const { hers } = await seed()
+    expect(await getVisibleWork(db, grace, hers)).toBeNull()
+    expect(await getVisibleWork(db, null, hers)).toBeNull()
+  })
+
+  it("shows a public reader's work to anyone", async () => {
+    const { open } = await seed()
+    for (const viewer of [ada, grace, null]) {
+      expect(await getVisibleWork(db, viewer, open)).toMatchObject({
+        id: open,
+        owner: { id: grace.id, name: "Grace" },
+      })
+    }
+  })
+
+  it("is null for a work that does not exist", async () => {
+    expect(await getVisibleWork(db, ada, 999999)).toBeNull()
   })
 })
 
@@ -196,52 +225,67 @@ describe("editing a work", () => {
   it("saves the details when no other work matches", async () => {
     const { workId } = await addWorkWithReading(db, ada.id, typo, none)
     const changed = input({ isbn: "9780061054884" })
-    expect(await editWork(db, workId, changed)).toBe(workId)
+    expect(await editOwnWork(db, ada.id, workId, changed)).toBe(workId)
     expect(await getWork(db, workId)).toMatchObject(changed)
   })
 
   it("does not take the work for a match with itself", async () => {
     const { workId } = await addWorkWithReading(db, ada.id, input(), none)
     const changed = input({ title: "the dispossessed", venue: "Harper" })
-    expect(await editWork(db, workId, changed)).toBe(workId)
+    expect(await editOwnWork(db, ada.id, workId, changed)).toBe(workId)
     expect(await getWork(db, workId)).toMatchObject(changed)
     expect(await db.select().from(works)).toHaveLength(1)
   })
 
   it("is null for a work that does not exist", async () => {
     await addWorkWithReading(db, ada.id, input(), none)
-    expect(await editWork(db, 999999, input())).toBeNull()
+    expect(await editOwnWork(db, ada.id, 999999, input())).toBeNull()
     expect(await db.select().from(readings)).toHaveLength(1)
   })
 
-  it("folds the work into another one it now matches", async () => {
+  it("is null for another reader, and changes nothing", async () => {
+    const { workId } = await addWorkWithReading(db, ada.id, typo, none)
+    await makePublic(db, ada.id)
+    expect(await editOwnWork(db, grace.id, workId, input())).toBeNull()
+    expect(await getWork(db, workId)).toMatchObject(typo)
+  })
+
+  it("folds the work into another of the reader's own that it now matches", async () => {
     const mine = await addWorkWithReading(db, ada.id, typo, none)
-    const theirs = await addWorkWithReading(db, grace.id, input(), none)
+    const other = await addWorkWithReading(db, ada.id, input(), none)
     const fixed = input({
       title: " the dispossessed ",
       creators: "URSULA K. LE GUIN",
     })
-    expect(await editWork(db, mine.workId, fixed)).toBe(theirs.workId)
+    expect(await editOwnWork(db, ada.id, mine.workId, fixed)).toBe(other.workId)
     expect(await getWork(db, mine.workId)).toBeNull()
-    const kept = await getWork(db, theirs.workId)
+    const kept = await getWork(db, other.workId)
     expect(kept).toMatchObject(input())
-    expect(kept!.readings.map((reading) => reading.reader).sort()).toEqual([
-      "Ada",
-      "Grace",
-    ])
+    expect(kept!.readings).toHaveLength(2)
     expect(await db.select().from(works)).toHaveLength(1)
+  })
+
+  it("does not fold it into another reader's matching work", async () => {
+    const mine = await addWorkWithReading(db, ada.id, typo, none)
+    const theirs = await addWorkWithReading(db, grace.id, input(), none)
+    expect(await editOwnWork(db, ada.id, mine.workId, input())).toBe(
+      mine.workId
+    )
+    expect((await getWork(db, mine.workId))?.readings).toHaveLength(1)
+    expect((await getWork(db, theirs.workId))?.readings).toHaveLength(1)
+    expect(await db.select().from(works)).toHaveLength(2)
   })
 
   it("keeps the notes on a reading that moved", async () => {
     const mine = await addWorkWithReading(db, ada.id, typo, none)
     const [reading] = (await getWork(db, mine.workId))!.readings
     await db.insert(notes).values({ readingId: reading.id, body: "Anarres" })
-    const theirs = await addWorkWithReading(db, grace.id, input(), none)
-    await editWork(db, mine.workId, input())
-    const moved = (await getWork(db, theirs.workId))!.readings.find(
-      (row) => row.reader === "Ada"
+    const other = await addWorkWithReading(db, ada.id, input(), none)
+    await editOwnWork(db, ada.id, mine.workId, input())
+    const moved = (await getWork(db, other.workId))!.readings.find(
+      (row) => row.id === reading.id
     )
-    expect(moved!.id).toBe(reading.id)
+    expect(moved).toBeDefined()
     expect(await db.select().from(notes)).toMatchObject([
       { readingId: reading.id, body: "Anarres" },
     ])
@@ -249,43 +293,50 @@ describe("editing a work", () => {
 
   it("fills the other work's blanks and keeps what it had", async () => {
     const mine = await addWorkWithReading(db, ada.id, typo, none)
-    const theirs = await addWorkWithReading(
+    const other = await addWorkWithReading(
       db,
-      grace.id,
-      input({ url: "https://example.com/theirs" }),
+      ada.id,
+      input({ url: "https://example.com/other" }),
       none
     )
     const fixed = input({
       url: "https://example.com/mine",
       isbn: "9780061054884",
     })
-    await editWork(db, mine.workId, fixed)
-    expect(await getWork(db, theirs.workId)).toMatchObject({
-      url: "https://example.com/theirs",
+    await editOwnWork(db, ada.id, mine.workId, fixed)
+    expect(await getWork(db, other.workId)).toMatchObject({
+      url: "https://example.com/other",
       isbn: "9780061054884",
     })
   })
 
   it("leaves a work of another kind or author alone", async () => {
     const mine = await addWorkWithReading(db, ada.id, typo, none)
-    await addWorkWithReading(db, grace.id, input({ kind: "paper" }), none)
-    await addWorkWithReading(db, grace.id, input({ creators: "Le Guin" }), none)
-    expect(await editWork(db, mine.workId, input())).toBe(mine.workId)
+    await addWorkWithReading(db, ada.id, input({ kind: "paper" }), none)
+    await addWorkWithReading(db, ada.id, input({ creators: "Le Guin" }), none)
+    expect(await editOwnWork(db, ada.id, mine.workId, input())).toBe(
+      mine.workId
+    )
     expect(await db.select().from(works)).toHaveLength(3)
   })
 })
 
 describe("readings", () => {
-  it("can be added again for a re-read or by another reader", async () => {
+  it("can be added again for a re-read", async () => {
     const { workId } = await addWorkWithReading(db, ada.id, input(), none)
     const again = await addReading(db, ada.id, workId, {
       startedOn: null,
       finishedOn: "2026-12-03",
     })
-    const hers = await addReading(db, grace.id, workId, none)
     expect(again).toEqual(expect.any(Number))
-    expect(hers).toEqual(expect.any(Number))
-    expect((await getWork(db, workId))?.readings).toHaveLength(3)
+    expect((await getWork(db, workId))?.readings).toHaveLength(2)
+  })
+
+  it("cannot be added to another reader's work", async () => {
+    const { workId } = await addWorkWithReading(db, ada.id, input(), none)
+    await makePublic(db, ada.id)
+    expect(await addReading(db, grace.id, workId, none)).toBeNull()
+    expect(await db.select().from(readings)).toHaveLength(1)
   })
 
   it("cannot be added to a work that does not exist", async () => {
@@ -319,7 +370,7 @@ describe("readings", () => {
 
   it("leave the work when another reading remains", async () => {
     const { workId } = await addWorkWithReading(db, ada.id, input(), none)
-    await addReading(db, grace.id, workId, none)
+    await addReading(db, ada.id, workId, none)
     const [reading] = (await getWork(db, workId))!.readings
     expect(await deleteReading(db, ada.id, reading.id)).toEqual({
       workId,

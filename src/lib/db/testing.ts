@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 
 import { createDb, type Db } from "./client"
 import { readers } from "./schema"
@@ -23,4 +23,11 @@ export async function addReader(
     .values({ name, passwordHash })
     .returning({ id: readers.id, name: readers.name })
   return reader
+}
+
+export async function makePublic(db: Db, readerId: number): Promise<void> {
+  await db
+    .update(readers)
+    .set({ isPublic: true })
+    .where(eq(readers.id, readerId))
 }

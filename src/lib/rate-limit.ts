@@ -49,6 +49,10 @@ export class FailureLimiter {
 
 export const loginLimiter = new FailureLimiter()
 
+// Sign-ups from one address in an hour. Every attempt counts and none is
+// forgiven, so this one is never reset.
+export const signUpLimiter = new FailureLimiter(5, 3_600_000)
+
 const MAX_ADDRESS_LENGTH = 100
 
 // A client can put anything at the front of X-Forwarded-For. The entry the

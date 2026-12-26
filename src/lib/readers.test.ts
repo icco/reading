@@ -1,7 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { addReader, resetDb, testDb } from "./db/testing"
-import { findReaderByName, listReaders, updatePassword } from "./readers"
+import { notes, readers, readings, works } from "./db/schema"
+import { addReader, makePublic, resetDb, testDb } from "./db/testing"
+import { addNote } from "./notes"
+import {
+  createReader,
+  deleteReader,
+  findReaderByName,
+  getReaderPage,
+  readerPath,
+  setPublic,
+  updatePassword,
+} from "./readers"
+import { createSession, readerForToken } from "./sessions"
+import { addWorkWithReading, getWork } from "./works"
 
 const db = testDb()
 
@@ -15,7 +27,16 @@ describe("readers", () => {
       id: ada.id,
       name: "Ada",
       passwordHash: "hash-a",
+      isPublic: false,
     })
+  })
+
+  it("are not found by a name the database cannot hold", async () => {
+    const ada = await addReader(db, "Ada")
+    for (const name of ["\u0000", "Ada\u0000", "A\u0000da"]) {
+      expect(await findReaderByName(db, name)).toBeNull()
+      expect(await getReaderPage(db, ada, name)).toBeNull()
+    }
   })
 
   it("are not found by an unknown or empty name", async () => {
@@ -25,13 +46,11 @@ describe("readers", () => {
     expect(await findReaderByName(db, "%")).toBeNull()
   })
 
-  it("are listed by name without their password hashes", async () => {
-    const grace = await addReader(db, "Grace")
-    const ada = await addReader(db, "Ada")
-    expect(await listReaders(db)).toEqual([
-      { id: ada.id, name: "Ada" },
-      { id: grace.id, name: "Grace" },
-    ])
+  it("have an address in lower case that is safe in a link", () => {
+    expect(readerPath("Ada")).toBe("/readers/ada")
+    expect(readerPath("ada-l_1")).toBe("/readers/ada-l_1")
+    expect(readerPath("Ada Lovelace")).toBe("/readers/ada%20lovelace")
+    expect(readerPath("a/b?c#d")).toBe("/readers/a%2Fb%3Fc%23d")
   })
 
   it("get a new password hash", async () => {
@@ -41,5 +60,133 @@ describe("readers", () => {
     expect((await findReaderByName(db, "Ada"))?.passwordHash).toBe("new")
     expect((await findReaderByName(db, "Grace"))?.passwordHash).toBe("hers")
     expect(grace.name).toBe("Grace")
+  })
+})
+
+describe("a reader's page", () => {
+  it("is found whatever the case of the name", async () => {
+    const ada = await addReader(db, "Ada")
+    const page = { id: ada.id, name: "Ada", isPublic: false, own: true }
+    expect(await getReaderPage(db, ada, "ada")).toEqual(page)
+    expect(await getReaderPage(db, ada, "ADA")).toEqual(page)
+  })
+
+  it("is hidden while private from everyone but its reader", async () => {
+    const ada = await addReader(db, "Ada")
+    const grace = await addReader(db, "Grace")
+    expect(await getReaderPage(db, null, "Ada")).toBeNull()
+    expect(await getReaderPage(db, grace, "Ada")).toBeNull()
+    expect(await getReaderPage(db, ada, "Ada")).toMatchObject({ own: true })
+  })
+
+  it("is shown to anyone once public", async () => {
+    const ada = await addReader(db, "Ada")
+    const grace = await addReader(db, "Grace")
+    await makePublic(db, ada.id)
+    const page = { id: ada.id, name: "Ada", isPublic: true, own: false }
+    expect(await getReaderPage(db, null, "ada")).toEqual(page)
+    expect(await getReaderPage(db, grace, "ada")).toEqual(page)
+    expect(await getReaderPage(db, ada, "ada")).toEqual({ ...page, own: true })
+  })
+
+  it("is null for a name nobody has", async () => {
+    const ada = await addReader(db, "Ada")
+    expect(await getReaderPage(db, ada, "Grace")).toBeNull()
+    expect(await getReaderPage(db, null, "")).toBeNull()
+    expect(await getReaderPage(db, null, "%")).toBeNull()
+  })
+})
+
+describe("creating a reader", () => {
+  it("stores the name as typed, with a private log", async () => {
+    const ada = await createReader(db, "Ada", "hash-a")
+    expect(ada).toEqual({ id: expect.any(Number), name: "Ada" })
+    expect(await findReaderByName(db, "ada")).toEqual({
+      id: ada!.id,
+      name: "Ada",
+      passwordHash: "hash-a",
+      isPublic: false,
+    })
+  })
+
+  it("refuses a name that is taken, whatever its case", async () => {
+    await createReader(db, "Ada", "hash-a")
+    expect(await createReader(db, "ada", "hash-b")).toBeNull()
+    expect(await createReader(db, "ADA", "hash-c")).toBeNull()
+    const rows = await db.select().from(readers)
+    expect(rows.map((row) => [row.name, row.passwordHash])).toEqual([
+      ["Ada", "hash-a"],
+    ])
+  })
+
+  it("gives the name to one of two sign-ups made at once", async () => {
+    const made = await Promise.all(
+      ["Ada", "ada", "ADA", "aDa"].map((name) =>
+        createReader(db, name, `hash-${name}`)
+      )
+    )
+    expect(made.filter((reader) => reader !== null)).toHaveLength(1)
+    expect(await db.select().from(readers)).toHaveLength(1)
+  })
+})
+
+describe("a reader's visibility", () => {
+  it("is switched on and off for that reader only", async () => {
+    const ada = await addReader(db, "Ada")
+    await addReader(db, "Grace")
+    await setPublic(db, ada.id, true)
+    expect((await findReaderByName(db, "Ada"))?.isPublic).toBe(true)
+    expect((await findReaderByName(db, "Grace"))?.isPublic).toBe(false)
+    await setPublic(db, ada.id, false)
+    expect((await findReaderByName(db, "Ada"))?.isPublic).toBe(false)
+  })
+})
+
+describe("deleting a reader", () => {
+  const book = {
+    kind: "book" as const,
+    title: "The Dispossessed",
+    creators: "Ursula K. Le Guin",
+    url: null,
+    isbn: null,
+    venue: null,
+    doi: null,
+    fandom: null,
+    wordCount: null,
+  }
+  const none = { startedOn: null, finishedOn: null }
+
+  async function withLog(name: string) {
+    const reader = await addReader(db, name)
+    const { workId } = await addWorkWithReading(db, reader.id, book, none)
+    const [reading] = (await getWork(db, workId))!.readings
+    await addNote(db, reader.id, reading.id, `a note by ${name}`)
+    const { token } = await createSession(db, reader.id)
+    return { ...reader, workId, token }
+  }
+
+  it("removes their works, readings, notes and sessions with them", async () => {
+    const ada = await withLog("Ada")
+    const grace = await withLog("Grace")
+    expect(await deleteReader(db, ada.id)).toBe(true)
+    expect(await findReaderByName(db, "Ada")).toBeNull()
+    expect(await getWork(db, ada.workId)).toBeNull()
+    expect(await readerForToken(db, ada.token)).toBeNull()
+    expect(await db.select().from(works)).toHaveLength(1)
+    expect(await db.select().from(readings)).toHaveLength(1)
+    expect((await db.select().from(notes)).map((note) => note.body)).toEqual([
+      "a note by Grace",
+    ])
+    expect(await readerForToken(db, grace.token)).toMatchObject({
+      name: "Grace",
+    })
+    expect(await db.select().from(readers)).toHaveLength(1)
+  })
+
+  it("is false for a reader who is not there", async () => {
+    const ada = await withLog("Ada")
+    expect(await deleteReader(db, 999999)).toBe(false)
+    expect(await deleteReader(db, ada.id)).toBe(true)
+    expect(await deleteReader(db, ada.id)).toBe(false)
   })
 })

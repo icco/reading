@@ -1,6 +1,8 @@
 import { z } from "zod"
 
 import type { Kind } from "./kinds"
+import { isValidName, NAME_RULE } from "./names"
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password"
 
 export interface WorkInput {
   kind: Kind
@@ -123,9 +125,11 @@ const noteSchema = z
   .min(1, "Write something first.")
   .max(20000, "Keep a note under 20000 characters.")
 
+// Postgres cannot hold a NUL, so one in a field is dropped, not stored.
 function text(form: FormData, name: string): string {
   const value = form.get(name)
-  return typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : ""
+  if (typeof value !== "string") return ""
+  return value.replace(/\r\n/g, "\n").replaceAll("\u0000", "").trim()
 }
 
 function fields(form: FormData, names: string[]): Record<string, string> {
@@ -184,6 +188,31 @@ export function parseDates(form: FormData): Parsed<ReadingDates> {
 
 export function parseNote(form: FormData): Parsed<string> {
   return result(noteSchema.safeParse(text(form, "body")))
+}
+
+// The cheap checks on a sign-up. The password is taken as typed.
+export function parseSignUp(
+  form: FormData
+): Parsed<{ name: string; password: string }> {
+  const name = text(form, "name")
+  if (!isValidName(name)) return { ok: false, error: NAME_RULE }
+  const password = form.get("password")
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      ok: false,
+      error: `Use at least ${MIN_PASSWORD_LENGTH} characters.`,
+    }
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return {
+      ok: false,
+      error: `Use at most ${MAX_PASSWORD_LENGTH} characters.`,
+    }
+  }
+  if (form.get("repeat") !== password) {
+    return { ok: false, error: "The two passwords do not match." }
+  }
+  return { ok: true, value: { name, password } }
 }
 
 const HERE = "http://reading.invalid"

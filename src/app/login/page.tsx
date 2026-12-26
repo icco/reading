@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { ActionForm } from "@/components/ActionForm"
@@ -47,6 +48,9 @@ export default async function LoginPage({
         </label>
         <SubmitButton>Sign in</SubmitButton>
       </ActionForm>
+      <p className="mt-6 text-sm">
+        No account yet? <Link href="/signup">Sign up</Link>.
+      </p>
     </>
   )
 }

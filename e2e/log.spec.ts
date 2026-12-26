@@ -1,6 +1,13 @@
 import { expect, type Page, test } from "@playwright/test"
 
-import { addWork, fillWork, resetDatabase, signIn } from "./helpers"
+import {
+  addWork,
+  fillWork,
+  makePublic,
+  nav,
+  resetDatabase,
+  signIn,
+} from "./helpers"
 
 const book = {
   title: "The Dispossessed",
@@ -31,7 +38,10 @@ function rows(page: Page) {
 }
 
 test.describe.configure({ mode: "serial" })
-test.beforeAll(resetDatabase)
+test.beforeAll(async () => {
+  await resetDatabase()
+  await makePublic("Ada")
+})
 
 test("adding needs a signed-in reader", async ({ page }) => {
   await page.goto("/add")
@@ -39,12 +49,23 @@ test("adding needs a signed-in reader", async ({ page }) => {
 })
 
 test("an empty log says so", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/readers/ada")
+  const main = page.getByRole("main")
   await expect(
-    page.getByRole("heading", { level: 1, name: "Reading log" })
+    page.getByRole("heading", { level: 1, name: "Ada's reading log" })
   ).toBeVisible()
-  await expect(page.getByText("Nothing here yet.")).toBeVisible()
+  await expect(page).toHaveTitle(/^Ada's reading log \| /)
+  await expect(main.getByText("Nothing here yet.")).toBeVisible()
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0)
+  await expect(main.locator("a[href='/add']")).toHaveCount(0)
+
+  await signIn(page, "Ada")
+  await page.goto("/readers/ada")
+  await expect(main.getByText("Nothing here yet.")).toBeVisible()
+  await expect(main.getByRole("link", { name: "Add" })).toHaveAttribute(
+    "href",
+    "/add"
+  )
 })
 
 test("the form shows the fields of the chosen kind", async ({ page }) => {
@@ -92,7 +113,7 @@ test("a finish before the start is refused", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "The finish date cannot be before the start date."
   )
-  await page.goto("/")
+  await page.goto("/readers/ada")
   await expect(page.getByText("Nothing here yet.")).toBeVisible()
 })
 
@@ -103,7 +124,7 @@ test("readings are grouped by the year they were finished", async ({
   await addWork(page, book)
   await addWork(page, paper)
   await addWork(page, fic)
-  await page.goto("/")
+  await page.goto("/readers/ada")
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Reading now",
     "2026",
@@ -112,79 +133,98 @@ test("readings are grouped by the year they were finished", async ({
   const now = section(page, "Reading now")
   await expect(now.getByRole("listitem")).toHaveCount(1)
   await expect(now.getByRole("listitem")).toContainText([
-    /Attention Is All You Need.*Vaswani et al\..*Paper.*Ada/s,
+    /Attention Is All You Need.*Vaswani et al\..*Paper/s,
   ])
   await expect(section(page, "2026").getByRole("listitem")).toContainText([
-    /The Dispossessed.*Ursula K\. Le Guin.*Book.*Ada.*Mar 5/s,
+    /The Dispossessed.*Ursula K\. Le Guin.*Book.*Mar 5/s,
   ])
   await expect(section(page, "2025").getByRole("listitem")).toContainText([
-    /A Fic About Tea.*teapot.*Fanfic.*Ada.*Dec 31/s,
+    /A Fic About Tea.*teapot.*Fanfic.*Dec 31/s,
   ])
   await expect(page.getByText("Nothing here yet.")).toHaveCount(0)
 })
 
-test("the list is public", async ({ page }) => {
-  await page.goto("/")
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible()
+test("a public log is readable by a visitor", async ({ page }) => {
+  await page.goto("/readers/ada")
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
   await expect(rows(page)).toHaveCount(3)
   await expect(
     page.getByRole("link", { name: "The Dispossessed" })
   ).toHaveAttribute("href", /^\/works\/\d+$/)
 })
 
+test("the home page welcomes a visitor and lists nothing", async ({ page }) => {
+  for (const path of ["/", "/?reader=ada", "/?kind=book"]) {
+    await page.goto(path)
+    const main = page.getByRole("main")
+    await expect(main.getByRole("link", { name: "Sign up" })).toHaveAttribute(
+      "href",
+      "/signup"
+    )
+    await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login"
+    )
+    await expect(rows(page)).toHaveCount(0)
+    await expect(main).not.toContainText("The Dispossessed")
+  }
+  await expect(nav(page).getByRole("link")).toHaveText([
+    "Reading Log",
+    "Sign in",
+    "Sign up",
+  ])
+})
+
+test("the home page sends a reader to their own log", async ({ page }) => {
+  await signIn(page, "Ada")
+  await page.goto("/")
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+  await expect(rows(page)).toHaveCount(3)
+})
+
+test("the header links to my log", async ({ page }) => {
+  await signIn(page, "Ada")
+  await page.goto("/add")
+  await expect(nav(page).getByRole("link")).toHaveText([
+    "Reading Log",
+    "My log",
+    "Add",
+    "Account",
+  ])
+  await nav(page).getByRole("link", { name: "My log" }).click()
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+})
+
 test("the kind filter narrows the list and ignores unknown kinds", async ({
   page,
 }) => {
-  await page.goto("/?kind=paper")
+  await page.goto("/readers/ada?kind=paper")
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page)).toContainText(["Attention Is All You Need"])
-  await page.goto("/?kind=zine")
+  await page.goto("/readers/ada?kind=zine")
   await expect(rows(page)).toHaveCount(3)
-})
 
-test("the reader filter narrows the list", async ({ page }) => {
-  await page.goto("/?reader=ada")
-  await expect(rows(page)).toHaveCount(3)
-  for (const reader of ["grace", "nobody", "%25"]) {
-    const response = await page.goto(`/?reader=${reader}`)
-    expect(response?.status()).toBe(200)
-    await expect(page.getByText("Nothing here yet.")).toBeVisible()
-    await expect(rows(page)).toHaveCount(0)
-  }
-})
-
-test("the filter links combine", async ({ page }) => {
-  await page.goto("/")
-  const readers = page.getByRole("navigation", { name: "Readers" })
   const kinds = page.getByRole("navigation", { name: "Kinds" })
-  await expect(readers.getByRole("link")).toHaveText([
-    "Everyone",
-    "Ada",
-    "Grace",
-  ])
   await expect(kinds.getByRole("link")).toHaveText([
     "Everything",
     "Books",
     "Papers",
     "Fanfic",
   ])
-  await expect(readers.getByRole("link", { name: "Everyone" })).toHaveAttribute(
+  await expect(kinds.getByRole("link", { name: "Everything" })).toHaveAttribute(
     "aria-current",
     "true"
   )
   await kinds.getByRole("link", { name: "Books" }).click()
-  await expect(page).toHaveURL(/\/\?kind=book$/)
-  await readers.getByRole("link", { name: "Ada" }).click()
-  await expect(page).toHaveURL(/\/\?reader=ada&kind=book$/)
+  await expect(page).toHaveURL(/\/readers\/ada\?kind=book$/)
   await expect(rows(page)).toHaveCount(1)
   await expect(kinds.getByRole("link", { name: "Books" })).toHaveAttribute(
     "aria-current",
     "true"
   )
-  await readers.getByRole("link", { name: "Grace" }).click()
-  await expect(page.getByText("Nothing here yet.")).toBeVisible()
   await kinds.getByRole("link", { name: "Everything" }).click()
-  await expect(page).toHaveURL(/\/\?reader=grace$/)
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+  await expect(page.getByRole("navigation", { name: "Readers" })).toHaveCount(0)
 })
 
 test("adding the same work again logs a reading, not a second work", async ({
@@ -198,7 +238,7 @@ test("adding the same work again logs a reading, not a second work", async ({
     finished: "2021-01-02",
   })
   expect(again).toBe(first)
-  await page.goto("/?kind=book")
+  await page.goto("/readers/ada?kind=book")
   await expect(rows(page)).toHaveCount(3)
   const links = page.getByRole("link", { name: "The Dispossessed" })
   await expect(links).toHaveCount(3)

@@ -1,8 +1,8 @@
 import type { NavLink } from "@icco/react-common/SiteHeader"
 
 export const site = {
-  name: "Nat and Mel's Reading Log",
-  description: "What Nat and Mel read, by year: books, papers and fanfic.",
+  name: "Reading Log",
+  description: "Keep a log of what you read: books, papers and fanfic.",
   url: "https://reading.natwelch.com",
   repository: "https://github.com/icco/reading",
   navigation: [] satisfies NavLink[],

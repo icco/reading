@@ -1,7 +1,7 @@
-import { and, asc, eq, exists, inArray } from "drizzle-orm"
+import { and, asc, eq, inArray } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { notes, readers, readings } from "./db/schema"
+import { notes, readings } from "./db/schema"
 import type { Reader } from "./readers"
 
 export interface Note {
@@ -18,7 +18,8 @@ function ownReadings(db: Db, readerId: number) {
     .where(eq(readings.readerId, readerId))
 }
 
-// Notes are private: every read goes through here and needs a real reader.
+// Notes are private: every read goes through here and returns only the notes
+// the viewer wrote, whoever owns the work and whether or not its log is public.
 export async function listNotes(
   db: Db,
   viewer: Reader,
@@ -33,17 +34,7 @@ export async function listNotes(
     })
     .from(notes)
     .innerJoin(readings, eq(readings.id, notes.readingId))
-    .where(
-      and(
-        eq(readings.workId, workId),
-        exists(
-          db
-            .select({ id: readers.id })
-            .from(readers)
-            .where(eq(readers.id, viewer.id))
-        )
-      )
-    )
+    .where(and(eq(readings.workId, workId), eq(readings.readerId, viewer.id)))
     .orderBy(asc(notes.createdAt), asc(notes.id))
 }
 

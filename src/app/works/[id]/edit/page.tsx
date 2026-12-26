@@ -3,11 +3,11 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { WorkForm } from "@/components/WorkForm"
-import { requireReader } from "@/lib/auth"
+import { currentReader, requireReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { parseId } from "@/lib/validation"
 import { valuesOfWork } from "@/lib/work-form"
-import { getWork } from "@/lib/works"
+import { getVisibleWork } from "@/lib/works"
 
 import { updateWork } from "../../actions"
 
@@ -22,9 +22,14 @@ export default async function EditWorkPage({
   params: Promise<{ id: string }>
 }) {
   const id = parseId((await params).id)
-  const work = id === null ? null : await getWork(getDb(), id)
+  const work =
+    id === null
+      ? null
+      : await getVisibleWork(getDb(), await currentReader(), id)
+  // A work the viewer may not see is not there, before any offer to sign in.
   if (!work) notFound()
-  await requireReader(`/works/${work.id}/edit`)
+  const reader = await requireReader(`/works/${work.id}/edit`)
+  if (reader.id !== work.owner.id) notFound()
   return (
     <>
       <h1>Edit details</h1>

@@ -14,11 +14,13 @@ Next.js App Router, React, strict TypeScript, Tailwind CSS, and daisyUI.
 - Docker serves standalone output as a non-root user on port 8080.
 - Commits and PR titles use Conventional Commits with lowercase subjects.
 - Data lives in Postgres through Drizzle. The schema is `src/lib/db/schema.ts`; after changing it run `pnpm db:generate` and commit `drizzle/`. Migrations apply when the server starts.
-- Modules in `src/lib/` take a `Db` and are tested with Vitest against a real database. Server Actions live in `actions.ts` beside their pages, start with `requireReader()` (sign-in excepted), and validate with `src/lib/validation.ts`.
-- Notes are private. Read them only through `listNotes`, which needs the signed-in reader, and never render one for a visitor.
-- Readers may change only their own readings and notes; the library functions take the reader's id and enforce it.
+- Modules in `src/lib/` take a `Db` and are tested with Vitest against a real database. Server Actions live in `actions.ts` beside their pages, start with `requireReader()` (sign-in and sign-up excepted), and validate with `src/lib/validation.ts`.
+- A reader's log is private unless they made it public. Load a log through `getReaderPage` and a work through `getVisibleWork`: both return null when the viewer may not see it, and the page must answer 404 exactly as for a missing one.
+- Notes are private to their author, also on a public log. Read them only through `listNotes`, which returns the viewer's own, and never render one for anyone else.
+- A work, its readings and its notes belong to one reader. The library functions take the reader's id and enforce it, and the database refuses a reading on another reader's work.
+- New names follow `src/lib/names.ts`. Names from before the rule keep working, so check the rule only when creating a reader, never when looking one up.
 - Do not add a root `loading.tsx`: its Suspense boundary makes `notFound()` and `redirect()` answer 200.
-- Tests use the readers Ada and Grace.
+- Tests use the readers Ada and Grace. A browser test that signs up sends its own `X-Forwarded-For`, because the sign-up limit counts per address and the specs share one server.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

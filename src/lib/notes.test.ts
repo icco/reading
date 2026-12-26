@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { notes } from "./db/schema"
-import { addReader, resetDb, testDb } from "./db/testing"
+import { addReader, makePublic, resetDb, testDb } from "./db/testing"
 import { addNote, deleteNote, listNotes, updateNote } from "./notes"
 import type { Reader } from "./readers"
 import type { WorkInput } from "./validation"
@@ -36,18 +36,19 @@ beforeEach(async () => {
 afterAll(() => db.$client.end())
 
 describe("notes", () => {
-  it("are listed for either reader", async () => {
+  it("are listed only for their author", async () => {
     const id = await addNote(db, ada.id, adasReading, "Anarres is cold.")
-    const expected = [
+    expect(await listNotes(db, ada, workId)).toEqual([
       {
         id,
         readingId: adasReading,
         body: "Anarres is cold.",
         createdAt: expect.any(Date),
       },
-    ]
-    expect(await listNotes(db, ada, workId)).toEqual(expected)
-    expect(await listNotes(db, grace, workId)).toEqual(expected)
+    ])
+    expect(await listNotes(db, grace, workId)).toEqual([])
+    await makePublic(db, ada.id)
+    expect(await listNotes(db, grace, workId)).toEqual([])
   })
 
   it("are listed oldest first", async () => {
@@ -81,15 +82,16 @@ describe("notes", () => {
     expect(await db.select().from(notes)).toEqual([])
   })
 
-  it("can be added to each reader's own reading of the same work", async () => {
-    const hers = await addReading(db, grace.id, workId, none)
+  it("stay with each reader's own work of the same title", async () => {
+    const hers = await addWorkWithReading(db, grace.id, book, none)
+    const gracesReading = (await getWork(db, hers.workId))!.readings[0].id
     await addNote(db, ada.id, adasReading, "from Ada")
-    await addNote(db, grace.id, hers!, "from Grace")
-    const listed = await listNotes(db, ada, workId)
-    expect(listed.map((note) => [note.readingId, note.body])).toEqual([
-      [adasReading, "from Ada"],
-      [hers, "from Grace"],
-    ])
+    await addNote(db, grace.id, gracesReading, "from Grace")
+    const mine = await listNotes(db, ada, workId)
+    expect(mine.map((note) => note.body)).toEqual(["from Ada"])
+    const theirs = await listNotes(db, grace, hers.workId)
+    expect(theirs.map((note) => note.body)).toEqual(["from Grace"])
+    expect(await listNotes(db, ada, hers.workId)).toEqual([])
   })
 
   it("can be changed by their author", async () => {
@@ -115,7 +117,7 @@ describe("notes", () => {
   })
 
   it("go when their reading is deleted", async () => {
-    await addReading(db, grace.id, workId, none)
+    await addReading(db, ada.id, workId, none)
     await addNote(db, ada.id, adasReading, "Anarres is cold.")
     await deleteReading(db, ada.id, adasReading)
     expect(await db.select().from(notes)).toEqual([])

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { fillSignIn, passwords, resetDatabase, signIn } from "./helpers"
+import { fillSignIn, nav, passwords, resetDatabase, signIn } from "./helpers"
 
 const mismatch = "That name and password do not match."
 
@@ -12,17 +12,17 @@ test("the account page sends a visitor to sign in", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Sign in" })
   ).toBeVisible()
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible()
-  await expect(page.getByRole("link", { name: "Account" })).toHaveCount(0)
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
+  await expect(nav(page).getByRole("link", { name: "Account" })).toHaveCount(0)
 })
 
 test("a wrong password is refused", async ({ page }) => {
   await page.goto("/login")
   await fillSignIn(page, "Ada", "not the password")
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
-  await expect(page.getByRole("link", { name: "Account" })).toHaveCount(0)
+  await expect(nav(page).getByRole("link", { name: "Account" })).toHaveCount(0)
   await fillSignIn(page, "Ada", passwords.Ada)
-  await expect(page.getByRole("link", { name: "Account" })).toBeVisible()
+  await expect(nav(page).getByRole("link", { name: "Account" })).toBeVisible()
 })
 
 test("a wrong password keeps the name and clears the password", async ({
@@ -63,8 +63,8 @@ test("signing in returns to the page that asked", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Account" })
   ).toBeVisible()
   await expect(page.getByText("Signed in as Ada.")).toBeVisible()
-  await expect(page.getByRole("link", { name: "Add" })).toBeVisible()
-  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0)
+  await expect(nav(page).getByRole("link", { name: "Add" })).toBeVisible()
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toHaveCount(0)
 })
 
 const offSite = [
@@ -84,7 +84,7 @@ for (const next of offSite) {
   }) => {
     await page.goto(`/login?next=${encodeURIComponent(next)}`)
     await fillSignIn(page, "Ada", passwords.Ada)
-    await expect(page).toHaveURL(`${baseURL}/`)
+    await expect(page).toHaveURL(`${baseURL}/readers/ada`)
   })
 }
 
@@ -98,6 +98,14 @@ test("a signed-in reader is not sent off the site either", async ({ page }) => {
     expect(response.status(), next).toBe(307)
     expect(response.headers().location, next).toBe("/")
   }
+})
+
+test("signing in lands on the reader's own log", async ({ page }) => {
+  await signIn(page, "Ada")
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ada's reading log" })
+  ).toBeVisible()
 })
 
 test("a signed-in reader skips the sign-in page", async ({ page }) => {
@@ -116,7 +124,7 @@ test("a made-up session cookie counts as signed out", async ({
   ])
   const response = await page.goto("/")
   expect(response?.status()).toBe(200)
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible()
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
   await page.goto("/account")
   await expect(page).toHaveURL(/\/login\?next=%2Faccount$/)
 })
@@ -144,7 +152,7 @@ test("signing out ends the session on the server", async ({
   const cookies = await context.cookies()
   await page.goto("/account")
   await page.getByRole("button", { name: "Sign out" }).click()
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible()
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
   await context.addCookies(cookies)
   await page.goto("/account")
   await expect(page).toHaveURL(/\/login\?next=%2Faccount$/)

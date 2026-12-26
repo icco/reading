@@ -1,6 +1,6 @@
 # reading
 
-A reading log for Nat and Mel, built for [reading.natwelch.com](https://reading.natwelch.com). It records books, papers and fanfic, grouped by the year each was finished. The list is public. Notes show only to a signed-in reader.
+A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader has their own log of books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public. Notes show only to their author.
 
 ## Run it
 
@@ -18,29 +18,36 @@ Open <http://localhost:8080>. The server applies database migrations when it sta
 
 ## Readers
 
-There is no sign-up page. Create a reader, or replace a forgotten password, from a checkout:
+Anyone can sign up at `/signup` with a name and a password. A name is 2 to 30 letters, digits, hyphens or underscores. There is no email, so a forgotten password is replaced by an operator from a checkout:
 
 ```sh
 node scripts/set-password.ts Ada
 ```
 
-It asks for a password of at least 12 characters and needs `DATABASE_URL`. In the container the same command is `node set-password.mjs Ada`, for example `docker exec -it <container> node set-password.mjs Ada`. Readers change their own password on the Account page.
+It asks for a password of at least 12 characters and needs `DATABASE_URL`. It also creates the reader when the name is free. To remove a reader with everything they own:
+
+```sh
+node scripts/delete-reader.ts Ada
+```
+
+It does not ask first, and prints what it removed. In the container the commands are `node set-password.mjs Ada` and `node delete-reader.mjs Ada`, for example `docker exec -it <container> node set-password.mjs Ada`. Readers change their own password and delete their own account on the Account page.
 
 ## Using it
 
-- The home page lists finished readings under their year, and unfinished ones under "Reading now". Filter by reader or kind.
-- Sign in to add a work, log your own reading of an existing one, and write notes in Markdown on your readings.
-- You can change only your own readings and notes. Either reader can correct a work's details; an edit that makes it match another entry merges the two. Deleting the last reading of a work removes the work.
+- Your log is at `/readers/<name>`. It lists finished readings under their year, and unfinished ones under "Reading now". Filter by kind.
+- A log starts private: its page and its works answer 404 to everyone but you. Make it public, or private again, on the Account page.
+- Sign in to add a work, log another reading of it, and write notes in Markdown on your readings. Nobody else sees your notes, also when your log is public.
+- Your works are yours alone to change. Adding a work that matches one of yours logs a reading of it, and an edit that makes one match another of yours merges the two. Deleting the last reading of a work removes the work.
 
 ## Checks
 
-The tests empty the database at `DATABASE_URL`, so point it at a scratch database.
+The tests empty the database at `DATABASE_URL`, so point it at a scratch database. Its role needs `CREATEDB`: the migration test makes a database of its own beside it and drops it afterwards.
 
 | Command            | Purpose                                                       |
 | ------------------ | ------------------------------------------------------------- |
 | `pnpm check`       | ESLint, type checking and formatting                          |
 | `pnpm test`        | Vitest against Postgres                                       |
-| `pnpm build`       | Production build and the bundled `set-password.mjs`           |
+| `pnpm build`       | Production build and the two bundled operator commands        |
 | `pnpm test:smoke`  | Starts the production server and checks routes and headers    |
 | `pnpm test:e2e`    | Playwright against the production build, after `pnpm build`   |
 | `pnpm db:generate` | Writes a migration to `drizzle/` after a change to the schema |
@@ -51,11 +58,11 @@ Playwright needs a browser once: `pnpm exec playwright install chromium`.
 
 CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
 
-Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, takes the address from the last entry of that header, and keeps its counts in memory, so they reset on restart.
+Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up allows five attempts per address in an hour. Both take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn both into limits on everyone at once.
 
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
 docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t reading .
 ```
 
-The design is in [docs/superpowers/specs](docs/superpowers/specs/2026-12-25-reading-log-design.md).
+The design is in [docs/superpowers/specs](docs/superpowers/specs): the [reading log](docs/superpowers/specs/2026-12-25-reading-log-design.md), and [sign-up](docs/superpowers/specs/2026-12-26-sign-up-design.md), which supersedes it where the two differ.

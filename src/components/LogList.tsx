@@ -1,7 +1,8 @@
 import Link from "next/link"
+import type { ReactNode } from "react"
 
 import { formatDay } from "@/lib/format"
-import type { LogRow } from "@/lib/works"
+import type { LogEntry } from "@/lib/works"
 import { groupByYear } from "@/lib/years"
 
 import { KindBadge } from "./KindBadge"
@@ -15,7 +16,7 @@ function LogSection({
   id: string
   title: string
   count?: string
-  rows: LogRow[]
+  rows: LogEntry[]
 }) {
   return (
     <section aria-labelledby={id} className="mt-10">
@@ -39,7 +40,6 @@ function LogSection({
             </span>
             <span className="flex items-baseline gap-3 text-sm">
               <KindBadge kind={row.kind} />
-              <span>{row.reader}</span>
               {row.finishedOn && (
                 <time
                   dateTime={row.finishedOn}
@@ -56,8 +56,17 @@ function LogSection({
   )
 }
 
-export function LogList({ rows }: { rows: LogRow[] }) {
-  if (rows.length === 0) return <p className="mt-10">Nothing here yet.</p>
+export function LogList({
+  rows,
+  empty,
+}: {
+  rows: LogEntry[]
+  // Shown after "Nothing here yet." when there are no rows.
+  empty?: ReactNode
+}) {
+  if (rows.length === 0) {
+    return <p className="mt-10">Nothing here yet.{empty && <> {empty}</>}</p>
+  }
   const { current, years } = groupByYear(rows)
   return (
     <>

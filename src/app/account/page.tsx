@@ -1,12 +1,16 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 
 import { ActionForm } from "@/components/ActionForm"
 import { SubmitButton } from "@/components/SubmitButton"
 import { requireReader } from "@/lib/auth"
+import { getDb } from "@/lib/db/client"
 import { MIN_PASSWORD_LENGTH } from "@/lib/password"
+import { findReaderByName, readerPath } from "@/lib/readers"
+import { site } from "@/lib/site"
 
 import { signOut } from "../login/actions"
-import { changePassword } from "./actions"
+import { changePassword, deleteAccount, setVisibility } from "./actions"
 
 export const metadata: Metadata = {
   title: "Account",
@@ -15,12 +19,36 @@ export const metadata: Metadata = {
 
 export default async function AccountPage() {
   const reader = await requireReader("/account")
+  const isPublic =
+    (await findReaderByName(getDb(), reader.name))?.isPublic ?? false
+  const path = readerPath(reader.name)
   return (
     <>
       <h1>Account</h1>
       <p className="mt-2">Signed in as {reader.name}.</p>
       <form action={signOut} className="mt-4">
         <SubmitButton className="btn">Sign out</SubmitButton>
+      </form>
+      <h2 className="mt-10 text-xl">Visibility</h2>
+      <p className="mt-4">
+        {isPublic ? (
+          <>
+            Your reading log is public at{" "}
+            <Link href={path}>
+              {site.url}
+              {path}
+            </Link>
+            . Your notes stay private.
+          </>
+        ) : (
+          "Your reading log is private. Only you can see it."
+        )}
+      </p>
+      <form action={setVisibility} className="mt-4">
+        <input type="hidden" name="public" value={String(!isPublic)} />
+        <SubmitButton className="btn">
+          {isPublic ? "Make it private" : "Make it public"}
+        </SubmitButton>
       </form>
       <h2 className="mt-10 text-xl">Change password</h2>
       <ActionForm
@@ -51,6 +79,29 @@ export default async function AccountPage() {
           </span>
         </label>
         <SubmitButton>Change password</SubmitButton>
+      </ActionForm>
+      <h2 className="mt-10 text-xl">Delete account</h2>
+      <p className="mt-4">
+        This removes you and your whole reading log: every entry, reading and
+        note. It cannot be undone.
+      </p>
+      <ActionForm
+        action={deleteAccount}
+        className="mt-4 flex max-w-sm flex-col gap-4"
+      >
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium">
+            Confirm with your password
+          </span>
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            className="input w-full"
+          />
+        </label>
+        <SubmitButton className="btn btn-error">Delete my account</SubmitButton>
       </ActionForm>
     </>
   )

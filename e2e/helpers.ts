@@ -10,16 +10,24 @@ export const passwords = {
 
 export type ReaderName = keyof typeof passwords
 
-// Empties the database and creates the readers with the command the image ships.
-export async function resetDatabase(): Promise<void> {
+export async function withDatabase<T>(
+  run: (sql: postgres.Sql) => Promise<T>
+): Promise<T> {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error("End-to-end tests need DATABASE_URL")
   const sql = postgres(url, { max: 1, onnotice: () => {} })
   try {
-    await sql`TRUNCATE readers, works RESTART IDENTITY CASCADE`
+    return await run(sql)
   } finally {
     await sql.end()
   }
+}
+
+// Empties the database and creates the readers with the command the image ships.
+export async function resetDatabase(): Promise<void> {
+  await withDatabase(
+    (sql) => sql`TRUNCATE readers, works RESTART IDENTITY CASCADE`
+  )
   for (const [name, password] of Object.entries(passwords)) {
     execFileSync(
       process.execPath,
@@ -30,6 +38,18 @@ export async function resetDatabase(): Promise<void> {
       }
     )
   }
+}
+
+// A new reader's log is private. The switch itself is tested on the account page.
+export async function makePublic(name: ReaderName): Promise<void> {
+  await withDatabase(
+    (sql) => sql`UPDATE readers SET is_public = true WHERE name = ${name}`
+  )
+}
+
+// The header. Pages repeat some of its link names in their own text.
+export function nav(page: Page) {
+  return page.getByRole("banner")
 }
 
 export async function fillSignIn(page: Page, name: string, password: string) {
@@ -45,7 +65,13 @@ export async function signIn(
 ) {
   await page.goto("/login")
   await fillSignIn(page, name, password)
-  await expect(page.getByRole("link", { name: "Account" })).toBeVisible()
+  await expect(nav(page).getByRole("link", { name: "Account" })).toBeVisible()
+}
+
+export async function signOut(page: Page) {
+  await page.goto("/account")
+  await page.getByRole("button", { name: "Sign out" }).click()
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
 }
 
 export interface NewWork {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { clientAddress, FailureLimiter } from "./rate-limit"
+import { clientAddress, FailureLimiter, signUpLimiter } from "./rate-limit"
 
 const WINDOW = 900_000
 
@@ -120,5 +120,24 @@ describe("the client address", () => {
 
   it("is cut to a hundred characters", () => {
     expect(clientAddress("a".repeat(500))).toBe("a".repeat(100))
+  })
+})
+
+describe("the sign-up limit", () => {
+  const HOUR = 3_600_000
+
+  it("lets five attempts an hour through for an address", () => {
+    const allowed = Array.from({ length: 7 }, (_, i) =>
+      signUpLimiter.attempt("203.0.113.7", i)
+    )
+    expect(allowed).toEqual([true, true, true, true, true, false, false])
+    expect(signUpLimiter.attempt("203.0.113.7", HOUR - 1)).toBe(false)
+    expect(signUpLimiter.attempt("203.0.113.7", HOUR + 5)).toBe(true)
+  })
+
+  it("counts each address on its own, apart from sign-in", () => {
+    for (let i = 0; i < 5; i++) signUpLimiter.attempt("203.0.113.8", 0)
+    expect(signUpLimiter.attempt("203.0.113.8", 0)).toBe(false)
+    expect(signUpLimiter.attempt("203.0.113.9", 0)).toBe(true)
   })
 })
