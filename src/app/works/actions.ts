@@ -41,11 +41,11 @@ export async function updateWork(
   const work = parseWork(form)
   if (!work.ok) return { error: work.error, values: workValues(form) }
   const id = parseId(String(workId))
-  if (id === null || !(await works.updateWork(getDb(), id, work.value))) {
-    return { error: GONE, values: workValues(form) }
-  }
+  const saved =
+    id === null ? null : await works.editWork(getDb(), id, work.value)
+  if (saved === null) return { error: GONE, values: workValues(form) }
   revalidatePath("/", "layout")
-  redirect(`/works/${id}`)
+  redirect(`/works/${saved}`)
 }
 
 export async function addReading(

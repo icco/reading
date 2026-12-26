@@ -272,3 +272,40 @@ test("deleting the last reading removes the work", async ({ page }) => {
   const response = await page.goto(book)
   expect(response?.status()).toBe(404)
 })
+
+test("an edit that matches another entry folds the two into one", async ({
+  page,
+}) => {
+  await signIn(page, "Grace")
+  const theirs = await addWork(page, {
+    title: "Kindred",
+    author: "Octavia E. Butler",
+    finished: "2024-03-02",
+  })
+  await page.goto("/account")
+  await page.getByRole("button", { name: "Sign out" }).click()
+  await signIn(page, "Ada")
+  const mine = await addWork(page, {
+    title: "Kindrid",
+    author: "Octavia E. Butler",
+    finished: "2023-07-09",
+  })
+  expect(mine).not.toBe(theirs)
+
+  await page.getByRole("link", { name: "Edit details" }).click()
+  await page.getByLabel("Title").fill("kindred")
+  await page.getByRole("button", { name: "Save" }).click()
+  await expect(page).toHaveURL(new RegExp(`${theirs}$`))
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Kindred" })
+  ).toBeVisible()
+  await expect(readings(page)).toHaveCount(2)
+  await expect(reading(page, "Ada")).toContainText("Jul 9, 2023")
+  await expect(reading(page, "Grace")).toContainText("Mar 2, 2024")
+
+  const gone = await page.goto(mine)
+  expect(gone?.status()).toBe(404)
+  await page.goto("/")
+  await expect(page.getByRole("link", { name: "Kindrid" })).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Kindred" })).toHaveCount(2)
+})
