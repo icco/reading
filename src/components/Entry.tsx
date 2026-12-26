@@ -16,15 +16,13 @@ function OwnerTools({ entry }: { entry: OwnEntry }) {
           <Markdown>{entry.notes}</Markdown>
         </article>
       )}
-      <details>
-        <summary className="cursor-pointer">Edit</summary>
-        <WorkForm
-          action={updateEntry}
-          initial={valuesOfEntry(entry)}
-          submitLabel="Save"
-          entryId={entry.id}
-        />
-      </details>
+      <WorkForm
+        action={updateEntry}
+        initial={valuesOfEntry(entry)}
+        submitLabel="Save"
+        entryId={entry.id}
+        summary="Edit"
+      />
       <details>
         <summary className="cursor-pointer">Delete</summary>
         <form action={deleteEntry} className="mt-3 flex flex-col gap-3">

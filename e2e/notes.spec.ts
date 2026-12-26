@@ -19,7 +19,6 @@ function notes(page: Page) {
 
 async function saveNotes(page: Page, body: string) {
   const entry = await openEntry(page, TITLE)
-  await entry.getByText("Edit", { exact: true }).click()
   await entry.getByLabel("Notes").fill(body)
   await entry.getByRole("button", { name: "Save", exact: true }).click()
   await expect(entry.getByText("Saved.")).toBeVisible()
@@ -47,7 +46,9 @@ test("a reader writes notes in Markdown when adding an entry", async ({
   await expect(note.locator("strong")).toHaveText("Anarres")
   await expect(note.locator("li")).toHaveText(["dust", "walls"])
   await expect(note.locator(".prose")).not.toContainText("**")
+  await expect(entries(page).getByLabel("Notes")).toBeVisible()
   await expect(entries(page).getByLabel("Notes")).toHaveValue(FIRST)
+  await expect(entries(page).getByLabel("Title")).toBeHidden()
 })
 
 test("another reader sees a public log without its notes", async ({ page }) => {

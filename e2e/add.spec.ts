@@ -68,19 +68,44 @@ test("a title of spaces is refused and keeps what was typed", async ({
   page,
 }) => {
   await box(page).fill("   ")
+  await page.getByLabel("Notes").fill("Kept.")
   await page.getByRole("button", { name: "Add to the log" }).click()
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Give it a title."
   )
   await expect(box(page)).toHaveValue("   ")
+  await expect(page.getByLabel("Notes")).toHaveValue("Kept.")
+})
+
+test("notes typed with the title are saved with it", async ({ page }) => {
+  await box(page).fill("Noted Once")
+  await page.getByLabel("Notes").fill("Worth a *second* read.")
+  await box(page).press("Enter")
+  const entry = await openEntry(page, "Noted Once")
+  await expect(entry.getByRole("article").locator("em")).toHaveText("second")
+})
+
+test("a loading sign shows while suggestions are on their way", async ({
+  page,
+}) => {
+  const sign = page.getByRole("progressbar", {
+    name: "Looking for suggestions",
+  })
+  await expect(sign).toHaveCount(0)
+  await box(page).fill("dune slow")
+  await expect(sign).toBeVisible()
+  await expect(page.getByRole("option", { name: /Slow Dune/ })).toBeVisible()
+  await expect(sign).toHaveCount(0)
 })
 
 test("Add details first opens the full form with the title", async ({
   page,
 }) => {
   await box(page).fill("Something Rare")
+  await page.getByLabel("Notes").fill("Found in a drawer.")
   await page.getByRole("button", { name: "Add details first" }).click()
   await expect(page.getByLabel("Title")).toHaveValue("Something Rare")
+  await expect(page.getByLabel("Notes")).toHaveValue("Found in a drawer.")
   await expect(page.getByLabel("Finished")).toHaveValue("")
 })
 
@@ -123,6 +148,7 @@ test("picking a book suggestion with the keyboard fills the form", async ({
 
 test("a paper suggestion fills the venue and DOI", async ({ page }) => {
   await box(page).fill("attention is all you need")
+  await page.getByLabel("Notes").fill("Cited everywhere.")
   const paper = page.getByRole("option", {
     name: /Is Attention All You Need\?/,
   })
@@ -133,6 +159,7 @@ test("a paper suggestion fills the venue and DOI", async ({ page }) => {
   await expect(page.getByLabel("Venue")).toHaveValue(
     "From Human Attention to Computational Attention"
   )
+  await expect(page.getByLabel("Notes")).toHaveValue("Cited everywhere.")
 })
 
 test("a slow answer to an older query never replaces a newer one", async ({
