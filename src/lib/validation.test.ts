@@ -201,6 +201,23 @@ describe("parseWork", () => {
   )
 })
 
+describe("a character the database cannot hold", () => {
+  it("is dropped from what was typed", () => {
+    expect(work({ title: "The\u0000 Dispossessed" })).toMatchObject({
+      ok: true,
+      value: { title: "The Dispossessed" },
+    })
+    expect(parseNote(form({ body: "Anarres\u0000 is cold." }))).toEqual({
+      ok: true,
+      value: "Anarres is cold.",
+    })
+    expect(work({ title: "\u0000" })).toEqual({
+      ok: false,
+      error: "Give it a title.",
+    })
+  })
+})
+
 describe("parseDates", () => {
   it("reads both dates", () => {
     expect(

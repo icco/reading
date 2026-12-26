@@ -153,6 +153,13 @@ test("a reader cannot open the edit page of another reader's work", async ({
   await expect(page.getByLabel("Title")).toHaveCount(0)
 })
 
+test("a name no reader can have is simply not found", async ({ request }) => {
+  const long = "a".repeat(6000)
+  for (const path of ["/readers/%00", "/readers/ada%00", `/readers/${long}`]) {
+    expect((await request.get(path)).status(), path.slice(0, 30)).toBe(404)
+  }
+})
+
 function everything() {
   return withDatabase(async (sql) =>
     JSON.stringify({

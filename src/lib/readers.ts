@@ -28,7 +28,8 @@ export async function findReaderByName(
   name: string
 ): Promise<StoredReader | null> {
   const trimmed = name.trim()
-  if (!trimmed) return null
+  // Postgres cannot hold a NUL, so no reader has one in their name.
+  if (!trimmed || trimmed.includes("\u0000")) return null
   const [reader] = await db
     .select({
       id: readers.id,

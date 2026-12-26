@@ -31,6 +31,14 @@ describe("readers", () => {
     })
   })
 
+  it("are not found by a name the database cannot hold", async () => {
+    const ada = await addReader(db, "Ada")
+    for (const name of ["\u0000", "Ada\u0000", "A\u0000da"]) {
+      expect(await findReaderByName(db, name)).toBeNull()
+      expect(await getReaderPage(db, ada, name)).toBeNull()
+    }
+  })
+
   it("are not found by an unknown or empty name", async () => {
     await addReader(db, "Ada")
     expect(await findReaderByName(db, "Grace")).toBeNull()

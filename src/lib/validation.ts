@@ -125,9 +125,11 @@ const noteSchema = z
   .min(1, "Write something first.")
   .max(20000, "Keep a note under 20000 characters.")
 
+// Postgres cannot hold a NUL, so one in a field is dropped, not stored.
 function text(form: FormData, name: string): string {
   const value = form.get(name)
-  return typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : ""
+  if (typeof value !== "string") return ""
+  return value.replace(/\r\n/g, "\n").replaceAll("\u0000", "").trim()
 }
 
 function fields(form: FormData, names: string[]): Record<string, string> {
