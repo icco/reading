@@ -1,6 +1,6 @@
 # reading
 
-A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader has their own log of books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public. Notes show only to their author.
+A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader has their own log of books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public. Notes show only to their author. An account needs a confirmed email address.
 
 ## Run it
 
@@ -18,19 +18,21 @@ Open <http://localhost:8080>. The server applies database migrations when it sta
 
 ## Readers
 
-Anyone can sign up at `/signup` with a name and a password. A name is 2 to 30 letters, digits, hyphens or underscores. There is no email, so a forgotten password is replaced by an operator from a checkout:
+Anyone can sign up at `/signup` with a name, an email address and a password. A name is 2 to 30 letters, digits, hyphens or underscores. The site sends a link to the address, and the reader can sign in once they have opened it and confirmed. A link works once, for 24 hours. Nobody else sees the address.
+
+There is no password reset by email, so a forgotten password is replaced by an operator from a checkout:
 
 ```sh
 node scripts/set-password.ts Ada
 ```
 
-It asks for a password of at least 12 characters and needs `DATABASE_URL`. It also creates the reader when the name is free. To remove a reader with everything they own:
+It asks for a password of at least 12 characters and needs `DATABASE_URL`. Add an address, as in `node scripts/set-password.ts Ada ada@example.com`, to set the reader's email as confirmed. With an address it also creates the reader when the name is free. To remove a reader with everything they own:
 
 ```sh
 node scripts/delete-reader.ts Ada
 ```
 
-It does not ask first, and prints what it removed. In the container the commands are `node set-password.mjs Ada` and `node delete-reader.mjs Ada`, for example `docker exec -it <container> node set-password.mjs Ada`. Readers change their own password and delete their own account on the Account page.
+It does not ask first, and prints what it removed. In the container the commands are `node set-password.mjs Ada` and `node delete-reader.mjs Ada`, for example `docker exec -it <container> node set-password.mjs Ada`. Readers change their own password and email address, and delete their own account, on the Account page. A new address takes effect once the link sent to it is confirmed.
 
 ## Using it
 
@@ -60,9 +62,22 @@ CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on p
 
 Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up allows five attempts per address in an hour. Both take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn both into limits on everyone at once.
 
+Confirmation links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without them the site runs with sign-up closed, and a reader who has no confirmed address cannot get a link, so they cannot sign in. Set mail up before upgrading from a version without addresses, or give a reader an address by hand with `set-password <name> <email>`.
+
+| Setting            | Purpose                                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| `SMTP_HOST`        | The mail server                                                             |
+| `SMTP_PORT`        | 587 when unset. Port 465 is encrypted from the start                        |
+| `SMTP_USER`        | Sign-in name, when the server asks for one                                  |
+| `SMTP_PASSWORD`    | Its password                                                                |
+| `EMAIL_FROM`       | The sender, such as `Reading Log <reading@example.com>`                     |
+| `SMTP_REQUIRE_TLS` | Set to `false` only for a local test server. Otherwise STARTTLS is required |
+
+The site sends at most three messages to one address an hour, three for one reader, and sixty in all. These counts are in memory too.
+
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
 docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t reading .
 ```
 
-The design is in [docs/superpowers/specs](docs/superpowers/specs): the [reading log](docs/superpowers/specs/2026-12-25-reading-log-design.md), and [sign-up](docs/superpowers/specs/2026-12-26-sign-up-design.md), which supersedes it where the two differ.
+The design is in [docs/superpowers/specs](docs/superpowers/specs): the [reading log](docs/superpowers/specs/2026-12-25-reading-log-design.md), [sign-up](docs/superpowers/specs/2026-12-26-sign-up-design.md), which supersedes it where the two differ, and [email verification](docs/superpowers/specs/2026-12-26-email-verification-design.md), which adds to sign-up.

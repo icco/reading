@@ -6,6 +6,7 @@ import type { ComponentProps } from "react"
 import { ActionForm } from "@/components/ActionForm"
 import { SubmitButton } from "@/components/SubmitButton"
 import { currentReader } from "@/lib/auth"
+import { mailSettings } from "@/lib/mail"
 import { NAME_RULE } from "@/lib/names"
 import { MIN_PASSWORD_LENGTH } from "@/lib/password"
 import { readerPath } from "@/lib/readers"
@@ -48,6 +49,15 @@ function TextField({
 export default async function SignUpPage() {
   const reader = await currentReader()
   if (reader) redirect(readerPath(reader.name))
+  // Without mail no address can be confirmed, so nobody could sign in.
+  if (!mailSettings()) {
+    return (
+      <>
+        <h1>Sign up</h1>
+        <p className="mt-4">Sign-up is closed for now.</p>
+      </>
+    )
+  }
   return (
     <>
       <h1>Sign up</h1>
@@ -61,6 +71,15 @@ export default async function SignUpPage() {
           label="Name"
           autoComplete="username"
           hint={`${NAME_RULE} Yours is shown on your log and in its address.`}
+        />
+        <TextField
+          id="email"
+          name="email"
+          type="email"
+          label="Email"
+          autoComplete="email"
+          maxLength={254}
+          hint="We send one message to confirm it. Nobody else sees it."
         />
         <TextField
           id="password"

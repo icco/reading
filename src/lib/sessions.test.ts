@@ -3,7 +3,8 @@ import { createHash } from "node:crypto"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { sessions } from "./db/schema"
-import { addReader, resetDb, testDb } from "./db/testing"
+import { addReader, addUnconfirmedReader, resetDb, testDb } from "./db/testing"
+import { confirmEmail, createEmailToken } from "./email-tokens"
 import {
   createSession,
   deleteOtherSessions,
@@ -73,6 +74,18 @@ describe("sessions", () => {
     await createSession(db, ada.id, new Date(now.getTime() - 91 * DAY))
     await createSession(db, ada.id, now)
     expect(await db.select().from(sessions)).toHaveLength(1)
+  })
+
+  it("do not count for a reader without an address", async () => {
+    const mary = await addUnconfirmedReader(db, "Mary")
+    const { token } = await createSession(db, mary.id, now)
+    expect(await readerForToken(db, token, now)).toBeNull()
+    const link = await createEmailToken(db, mary.id, "mary@example.com", now)
+    await confirmEmail(db, link, now)
+    expect(await readerForToken(db, token, now)).toEqual({
+      id: mary.id,
+      name: "Mary",
+    })
   })
 
   it("can be ended one at a time", async () => {

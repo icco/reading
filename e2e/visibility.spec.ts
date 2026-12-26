@@ -46,7 +46,12 @@ test.beforeAll(async ({ browser }) => {
   await page.close()
 })
 
-const hidden = ["Piranesi", "Ada's reading log", "The House is vast."]
+const hidden = [
+  "Piranesi",
+  "Ada's reading log",
+  "The House is vast.",
+  "ada@example.com",
+]
 
 async function expectHidden(page: Page) {
   const missing = await page.request.get("/readers/nobody")
@@ -117,8 +122,12 @@ test("a public log shows a visitor the readings and nothing to change", async ({
   await expect(main.getByRole("button")).toHaveCount(0)
   await expect(main.locator("form, input, textarea")).toHaveCount(0)
   await expect(main.getByRole("link", { name: "Edit details" })).toHaveCount(0)
-  const html = await (await page.request.get(gracesWork)).text()
-  expect(html).not.toContain("Dana deserved better.")
+  // Neither her notes nor her address are in what a visitor is sent.
+  for (const path of [gracesWork, "/readers/grace"]) {
+    const html = await (await page.request.get(path)).text()
+    expect(html, path).not.toContain("Dana deserved better.")
+    expect(html, path).not.toContain("grace@example.com")
+  }
 })
 
 test("public pages stay out of search and pass no ranking to their links", async ({

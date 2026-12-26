@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, eq, gt, lte, ne } from "drizzle-orm"
+import { and, eq, gt, isNotNull, lte, ne } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { readers, sessions } from "./db/schema"
@@ -29,6 +29,7 @@ export async function createSession(
   return { token, expiresAt }
 }
 
+// A session counts only while its reader has a confirmed address.
 export async function readerForToken(
   db: Db,
   token: string,
@@ -40,7 +41,11 @@ export async function readerForToken(
     .from(sessions)
     .innerJoin(readers, eq(readers.id, sessions.readerId))
     .where(
-      and(eq(sessions.tokenHash, digest(token)), gt(sessions.expiresAt, now))
+      and(
+        eq(sessions.tokenHash, digest(token)),
+        gt(sessions.expiresAt, now),
+        isNotNull(readers.email)
+      )
     )
   return reader ?? null
 }

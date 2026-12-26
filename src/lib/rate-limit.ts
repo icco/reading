@@ -53,6 +53,28 @@ export const loginLimiter = new FailureLimiter()
 // forgiven, so this one is never reset.
 export const signUpLimiter = new FailureLimiter(5, 3_600_000)
 
+const HOUR_MS = 3_600_000
+const mailToAddress = new FailureLimiter(3, HOUR_MS)
+const mailForReader = new FailureLimiter(3, HOUR_MS)
+const mailFromSite = new FailureLimiter(60, HOUR_MS)
+
+// Counts a message against its address, its reader and the whole site. A
+// message past any of the three limits is refused and counts against none.
+export function allowMail(
+  address: string,
+  readerId: number,
+  now = Date.now()
+): boolean {
+  const counts: [FailureLimiter, string][] = [
+    [mailToAddress, address.toLowerCase()],
+    [mailForReader, String(readerId)],
+    [mailFromSite, "site"],
+  ]
+  if (counts.some(([limiter, key]) => limiter.isBlocked(key, now))) return false
+  for (const [limiter, key] of counts) limiter.recordFailure(key, now)
+  return true
+}
+
 const MAX_ADDRESS_LENGTH = 100
 
 // A client can put anything at the front of X-Forwarded-For. The entry the

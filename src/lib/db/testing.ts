@@ -13,7 +13,21 @@ export async function resetDb(db: Db): Promise<void> {
   await db.execute(sql`TRUNCATE readers, works RESTART IDENTITY CASCADE`)
 }
 
+// A reader who can sign in: their address is <name>@example.com.
 export async function addReader(
+  db: Db,
+  name: string,
+  passwordHash = "unset"
+): Promise<{ id: number; name: string }> {
+  const [reader] = await db
+    .insert(readers)
+    .values({ name, passwordHash, email: `${name.toLowerCase()}@example.com` })
+    .returning({ id: readers.id, name: readers.name })
+  return reader
+}
+
+// A reader with no confirmed address, as after sign-up or from before addresses.
+export async function addUnconfirmedReader(
   db: Db,
   name: string,
   passwordHash = "unset"

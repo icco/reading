@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { EMAIL_RULE } from "./email-address"
 import { parseKind } from "./kinds"
 import { NAME_RULE } from "./names"
 import {
   parseDates,
+  parseEmailField,
   parseId,
   parseNote,
   parseSignUp,
@@ -290,6 +292,27 @@ describe("parseNote", () => {
       ok: false,
       error: "Keep a note under 20000 characters.",
     })
+  })
+})
+
+describe("parseEmailField", () => {
+  it("takes an address without its padding", () => {
+    expect(parseEmailField(form({ email: " ada@example.com " }))).toEqual({
+      ok: true,
+      value: "ada@example.com",
+    })
+    expect(
+      parseEmailField(form({ address: "ada@example.com" }), "address")
+    ).toEqual({ ok: true, value: "ada@example.com" })
+  })
+
+  it("refuses what is not an address", () => {
+    const refused = { ok: false, error: EMAIL_RULE }
+    expect(parseEmailField(form({ email: "ada" }))).toEqual(refused)
+    expect(parseEmailField(form({}))).toEqual(refused)
+    expect(
+      parseEmailField(form({ email: "ada@example.com\nBcc: eve@example.com" }))
+    ).toEqual(refused)
   })
 })
 
