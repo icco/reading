@@ -6,6 +6,8 @@ import { groupByYear } from "@/lib/years"
 
 import { Entry } from "./Entry"
 
+type NotesByReading = Map<number, Note[]>
+
 function LogSection({
   id,
   title,
@@ -17,7 +19,7 @@ function LogSection({
   title: string
   count?: string
   rows: LogEntry[]
-  notes: Note[] | null
+  notes: NotesByReading | null
 }) {
   return (
     <section aria-labelledby={id} className="mt-10">
@@ -32,9 +34,7 @@ function LogSection({
           <Entry
             key={row.workId}
             entry={row}
-            notes={
-              notes && notes.filter((note) => note.readingId === row.readingId)
-            }
+            notes={notes && (notes.get(row.readingId) ?? [])}
           />
         ))}
       </ul>
@@ -57,6 +57,7 @@ export function LogList({
     return <p className="mt-10">Nothing here yet.{empty && <> {empty}</>}</p>
   }
   const { current, years } = groupByYear(rows)
+  const byReading = notes && Map.groupBy(notes, (note) => note.readingId)
   return (
     <>
       {current.length > 0 && (
@@ -64,7 +65,7 @@ export function LogList({
           id="reading-now"
           title="Reading now"
           rows={current}
-          notes={notes}
+          notes={byReading}
         />
       )}
       {years.map((group) => (
@@ -74,7 +75,7 @@ export function LogList({
           title={String(group.year)}
           count={`${group.rows.length} read`}
           rows={group.rows}
-          notes={notes}
+          notes={byReading}
         />
       ))}
     </>
