@@ -20,6 +20,7 @@ jobs:
           reporter: github-check
           level: warning
           locale: US
+          exclude: ./pnpm-lock.yaml
           fail_level: warning
   yaml-lint:
     runs-on: ubuntu-latest
