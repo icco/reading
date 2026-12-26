@@ -62,7 +62,7 @@ CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on p
 
 Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up allows five attempts per address in an hour. Both take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn both into limits on everyone at once.
 
-Confirmation links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set, and without them the site runs with sign-up closed.
+Confirmation links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without them the site runs with sign-up closed, and a reader who has no confirmed address cannot get a link, so they cannot sign in. Set mail up before upgrading from a version without addresses, or give a reader an address by hand with `set-password <name> <email>`.
 
 | Setting            | Purpose                                                                     |
 | ------------------ | --------------------------------------------------------------------------- |

@@ -46,13 +46,14 @@ Sign-in: a reader with a confirmed address signs in as today. When the name and 
 
 Account page: shows the reader's address, and a form to change it that asks for the new address and the current password. The link goes to the new address, and the old address stays until the new one is confirmed.
 
-When mail is not configured: the sign-up page says "Sign-up is closed for now", and the send-link and change-address forms say mail cannot be sent. Everything else works.
+When mail is not configured: the sign-up page says "Sign-up is closed for now", and the send-link and change-address forms say mail cannot be sent. A reader with a confirmed address is not affected. A reader without one cannot sign in until mail works or an operator sets their address with `set-password`.
 
 ## Rules
 
 - An account is confirmed when it has an address. `readers.email` holds only a confirmed address and is unique without regard to case. An address waiting for confirmation lives with its link, not on the reader.
 - One account per address, enforced when the link is confirmed, not at sign-up: sign-up with an address that already has an account behaves exactly like any other sign-up. Confirming it says "This address already belongs to another account. Sign in to that one instead." and confirms nothing. This is the only place that fact is told, and only to someone who holds the mailbox.
-- A link is single use, lasts 24 hours, and is stored as a hash like a session token. Making a new link for a reader removes their earlier ones. Confirming removes all of them.
+- A link is single use, lasts 24 hours, and is stored as a hash like a session token. Making a new link for a reader removes their earlier ones. Confirming removes all of them, and so does a new password, on the Account page or by `set-password`.
+- The password typed at the email step counts against the sign-in limit, and the one typed to change an address against the Account page's limit.
 - Limits, in memory like the existing ones: three messages to one address an hour, three messages for one reader an hour, and sixty messages an hour for the whole site. The sign-up limit of five attempts per client address an hour stays and is counted first.
 - A sign-up whose message cannot be sent is undone, so the name is free again, and the visitor is told to try later. The failure is logged without the address.
 - A sign-up that was never confirmed gives its name back: when someone signs up with a name held by an account that has no address, owns no works, and has a link that has expired, that account is deleted first. An account from before this change has no link until its reader asks for one, so it is never removed this way while untouched.

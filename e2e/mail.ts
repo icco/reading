@@ -13,7 +13,8 @@ export const test = base.extend<object, { mail: Sink }>({
       await use(sink)
       await sink.stop()
     },
-    { scope: "worker" },
+    // Started for every test, also one that sends mail and never reads it.
+    { scope: "worker", auto: true },
   ],
 })
 

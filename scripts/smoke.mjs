@@ -5,7 +5,8 @@ import { setTimeout } from "node:timers/promises"
 
 import { JSDOM } from "jsdom"
 
-// Set SMOKE_BASE_URL to test a running Docker container instead.
+// Set SMOKE_BASE_URL to test a running Docker container instead, one started
+// without mail settings: the checks expect sign-up to be closed.
 const external = process.env.SMOKE_BASE_URL
 const port = process.env.SMOKE_PORT || "18080"
 const base = external || `http://127.0.0.1:${port}`

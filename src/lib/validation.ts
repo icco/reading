@@ -191,7 +191,8 @@ export function parseNote(form: FormData): Parsed<string> {
   return result(noteSchema.safeParse(text(form, "body")))
 }
 
-// Taken as typed, so an address with a control character is refused, not mended.
+// Padding is trimmed and the rest is taken as typed, so an address with a
+// space or a control character inside it is refused, not mended.
 export function parseEmailField(
   form: FormData,
   field = "email"
