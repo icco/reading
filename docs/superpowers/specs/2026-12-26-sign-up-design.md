@@ -87,7 +87,7 @@ Account page adds two things:
 The migration must keep what is already there.
 
 - Every existing reader becomes public, because their readings were public until now. New readers start private.
-- A work that several readers have read becomes one work per reader. The reader with the earliest reading keeps the work and its address; each other reader gets a copy with a new address. Each reader keeps their own readings and notes.
+- A work that several readers have read becomes one work per reader. The reader whose reading was logged first (earliest `created_at`, then lowest reading id) keeps the work and its address; each other reader gets a copy with a new address. Each reader keeps their own readings and notes.
 - An existing name that does not fit the new name rule keeps working, including its page address.
 - Old addresses with `?reader=` are not redirected. The site has been up for a day and the home page ignores those parameters.
 
