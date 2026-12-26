@@ -3,8 +3,8 @@ import { setTimeout } from "node:timers/promises"
 
 import { test as base } from "@playwright/test"
 
-import crossref from "../src/lib/lookup/fixtures/crossref.json"
-import openlibrary from "../src/lib/lookup/fixtures/openlibrary.json"
+import crossref from "../src/lib/lookup/fixtures/crossref.json" with { type: "json" }
+import openlibrary from "../src/lib/lookup/fixtures/openlibrary.json" with { type: "json" }
 
 // The test server asks these instead of Open Library and Crossref.
 export const CATALOG_PORT = Number(process.env.PLAYWRIGHT_CATALOG_PORT || 18090)
