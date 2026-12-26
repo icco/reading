@@ -13,7 +13,13 @@ const server = external
   ? null
   : spawn(process.execPath, ["scripts/start.mjs"], {
       stdio: "inherit",
-      env: { ...process.env, NODE_ENV: "production", PORT: port },
+      // Mail is off here, so sign-up is closed.
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        PORT: port,
+        SMTP_HOST: "",
+      },
     })
 const exited = server ? once(server, "exit") : null
 
@@ -145,6 +151,38 @@ try {
   assert.equal(missingDocument.querySelectorAll("main").length, 1)
   assert.ok(missingDocument.querySelector("header"))
   assert.ok(missingDocument.querySelector("footer"))
+  const signUp = await fetch(`${base}/signup`)
+  assert.equal(signUp.status, 200)
+  const signUpDocument = new JSDOM(await signUp.text()).window.document
+  assert.match(
+    signUpDocument.querySelector("main").textContent,
+    /Sign-up is closed for now/,
+    "Sign-up is closed without mail settings"
+  )
+  assert.equal(signUpDocument.querySelector("main form"), null)
+  for (const path of ["/confirm", "/confirm?token=nope", "/confirm?token="]) {
+    const dead = await fetch(new URL(path, base))
+    assert.equal(dead.status, 200)
+    const deadDocument = new JSDOM(await dead.text()).window.document
+    assert.match(
+      deadDocument.querySelector("main").textContent,
+      /This link no longer works/,
+      `${path} says its link no longer works`
+    )
+    assert.equal(deadDocument.querySelector("main form"), null)
+    assert.equal(
+      deadDocument
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content"),
+      "noindex"
+    )
+    assert.equal(
+      deadDocument
+        .querySelector('meta[name="referrer"]')
+        ?.getAttribute("content"),
+      "no-referrer"
+    )
+  }
   if (!external) {
     // The image ships these bundles; they must load without the repository around them.
     for (const command of ["set-password", "delete-reader"]) {

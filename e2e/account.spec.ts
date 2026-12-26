@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import {
   addWork,
@@ -10,6 +10,7 @@ import {
   signIn,
   withDatabase,
 } from "./helpers"
+import { linkIn, test } from "./mail"
 
 const PRIVATE = "Your reading log is private. Only you can see it."
 const PUBLIC = "Your reading log is public at"
@@ -130,15 +131,22 @@ test("a reader deletes their account and everything in it", async ({
 
 test("a deleted reader's name is free to sign up with again", async ({
   page,
+  mail,
 }) => {
   await page.setExtraHTTPHeaders({ "X-Forwarded-For": "203.0.113.21" })
   await page.goto("/signup")
   await page.getByLabel("Name", { exact: true }).fill("Grace")
+  // Her address went with her account, so it is free as well.
+  await page.getByLabel("Email", { exact: true }).fill("grace@example.com")
   await page.getByLabel("Password", { exact: true }).fill("another password")
   await page
     .getByLabel("Password again", { exact: true })
     .fill("another password")
   await page.getByRole("button", { name: "Sign up" }).click()
+  await expect(page).toHaveURL(/\/signup\/sent$/)
+  const message = await mail.next("grace@example.com")
+  await page.goto(linkIn(message.text))
+  await page.getByRole("button", { name: "Confirm my email" }).click()
   await expect(page).toHaveURL(/\/readers\/grace$/)
   await expect(page.getByRole("main")).toContainText("Nothing here yet.")
 })

@@ -1,6 +1,6 @@
 # reading
 
-A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader has their own log of books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public. Notes show only to their author.
+A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader has their own log of books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public. Notes show only to their author. An account needs a confirmed email address.
 
 ## Run it
 
@@ -18,7 +18,9 @@ Open <http://localhost:8080>. The server applies database migrations when it sta
 
 ## Readers
 
-Anyone can sign up at `/signup` with a name and a password. A name is 2 to 30 letters, digits, hyphens or underscores. There is no email, so a forgotten password is replaced by an operator from a checkout:
+Anyone can sign up at `/signup` with a name, an email address and a password. A name is 2 to 30 letters, digits, hyphens or underscores. The site sends a link to the address, and the reader can sign in once they have opened it and confirmed. A link works once, for 24 hours. Nobody else sees the address.
+
+There is no password reset by email, so a forgotten password is replaced by an operator from a checkout:
 
 ```sh
 node scripts/set-password.ts Ada
