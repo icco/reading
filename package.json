@@ -13,7 +13,7 @@
   },
   "scripts": {
     "dev": "next dev -p 8080",
-    "build": "next build && node scripts/build-cli.mjs",
+    "build": "next build",
     "start": "node scripts/start.mjs",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
@@ -48,7 +48,6 @@
     "@types/react-dom": "^19.3.0",
     "daisyui": "^5.8.3",
     "drizzle-kit": "^0.31.11",
-    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.2.0",

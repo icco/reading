@@ -1,5 +1,3 @@
-// No imports: the operator commands load this file too.
-
 export const NAME_RULE =
   "Names are 2 to 30 letters, digits, hyphens or underscores."
 

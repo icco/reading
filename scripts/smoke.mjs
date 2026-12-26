@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { once } from "node:events"
 import { setTimeout } from "node:timers/promises"
 
@@ -232,17 +232,6 @@ try {
         .querySelector('meta[name="referrer"]')
         ?.getAttribute("content"),
       "no-referrer"
-    )
-  }
-  if (!external) {
-    // The image ships this bundle; it must load without the repository around it.
-    const cli = spawnSync(process.execPath, [
-      ".next/standalone/delete-reader.mjs",
-    ])
-    assert.equal(cli.status, 1, "delete-reader exits 1 without a name")
-    assert.ok(
-      String(cli.stderr).startsWith("Usage: delete-reader <name>"),
-      "delete-reader prints its usage"
     )
   }
   console.log("Production smoke checks passed.")
