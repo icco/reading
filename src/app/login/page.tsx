@@ -20,6 +20,7 @@ export default async function LoginPage({
   searchParams: Promise<{
     next?: string | string[]
     confirmed?: string | string[]
+    reset?: string | string[]
   }>
 }) {
   const params = await searchParams
@@ -32,6 +33,11 @@ export default async function LoginPage({
       {params.confirmed === "1" && (
         <p role="status" className="mt-4">
           Your email is confirmed. Sign in to open your log.
+        </p>
+      )}
+      {params.reset === "1" && (
+        <p role="status" className="mt-4">
+          Your password is changed. Sign in.
         </p>
       )}
       <ActionForm action={signIn} className="mt-6 flex max-w-sm flex-col gap-4">
@@ -59,6 +65,9 @@ export default async function LoginPage({
         <SubmitButton>Sign in</SubmitButton>
       </ActionForm>
       <p className="mt-6 text-sm">
+        <Link href="/login/forgot">Forgot your password?</Link>
+      </p>
+      <p className="mt-2 text-sm">
         No account yet? <Link href="/signup">Sign up</Link>.
       </p>
     </>

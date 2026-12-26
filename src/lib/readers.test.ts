@@ -10,9 +10,11 @@ import {
 } from "./db/testing"
 import { createEmailToken, findEmailToken } from "./email-tokens"
 import { addNote } from "./notes"
+import { createPasswordToken, findPasswordToken } from "./password-tokens"
 import {
   createReader,
   deleteReader,
+  findReaderByEmail,
   findReaderByName,
   findReaderEmail,
   getReaderPage,
@@ -78,6 +80,43 @@ describe("readers", () => {
     await updatePassword(db, ada.id, "new")
     expect(await db.select().from(emailTokens)).toHaveLength(1)
     expect(await findEmailToken(db, graces)).not.toBeNull()
+  })
+
+  it("lose their reset link when their password changes", async () => {
+    const ada = await addReader(db, "Ada", "old")
+    const grace = await addReader(db, "Grace", "hers")
+    const adas = await createPasswordToken(db, ada.id)
+    const graces = await createPasswordToken(db, grace.id)
+    await updatePassword(db, ada.id, "new")
+    expect(await findPasswordToken(db, adas)).toBeNull()
+    expect(await findPasswordToken(db, graces)).not.toBeNull()
+  })
+
+  it("are found by their address whatever its case or padding", async () => {
+    const ada = await addReader(db, "Ada")
+    await addReader(db, "Grace")
+    for (const typed of ["ada@example.com", " ADA@Example.com "]) {
+      expect(await findReaderByEmail(db, typed)).toEqual({
+        id: ada.id,
+        name: "Ada",
+        email: "ada@example.com",
+      })
+    }
+  })
+
+  it("are not found by an address that is unknown, empty, or only waiting to be confirmed", async () => {
+    await addReader(db, "Ada")
+    const mary = await addUnconfirmedReader(db, "Mary")
+    await createEmailToken(db, mary.id, "mary@example.com")
+    for (const typed of [
+      "mary@example.com",
+      "nobody@example.com",
+      "",
+      "  ",
+      "ada@example.com\u0000",
+    ]) {
+      expect(await findReaderByEmail(db, typed)).toBeNull()
+    }
   })
 })
 

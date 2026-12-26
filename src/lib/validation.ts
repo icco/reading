@@ -203,12 +203,9 @@ export function parseEmailField(
     : { ok: true, value: address }
 }
 
-// The cheap checks on a sign-up. The password is taken as typed.
-export function parseSignUp(
-  form: FormData
-): Parsed<{ name: string; password: string }> {
-  const name = text(form, "name")
-  if (!isValidName(name)) return { ok: false, error: NAME_RULE }
+// A password being chosen, at sign-up or with a reset link. It is taken as
+// typed, and typed twice.
+export function parseNewPassword(form: FormData): Parsed<string> {
   const password = form.get("password")
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
     return {
@@ -225,7 +222,18 @@ export function parseSignUp(
   if (form.get("repeat") !== password) {
     return { ok: false, error: "The two passwords do not match." }
   }
-  return { ok: true, value: { name, password } }
+  return { ok: true, value: password }
+}
+
+// The cheap checks on a sign-up.
+export function parseSignUp(
+  form: FormData
+): Parsed<{ name: string; password: string }> {
+  const name = text(form, "name")
+  if (!isValidName(name)) return { ok: false, error: NAME_RULE }
+  const password = parseNewPassword(form)
+  if (!password.ok) return password
+  return { ok: true, value: { name, password: password.value } }
 }
 
 const HERE = "http://reading.invalid"
