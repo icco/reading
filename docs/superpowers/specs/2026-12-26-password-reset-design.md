@@ -34,6 +34,8 @@ Decided with Nat on 2026-12-26.
 - What the link does. It opens a page that asks for a new password twice (my call). Mailing a temporary password was dropped: it puts a working password in a mailbox.
 - Whom it signs in. Nobody (follows Nat's earlier call): every session starts from the password.
 - Where reset links are stored. In a table of their own, not as a second kind of row in `email_tokens` (my call): the two links have different lifetimes and different rules for when they stop working.
+- How the page keeps its timing the same. Everything that depends on the address runs after the response, through `after` from `next/server` (my call after review). The docs shipped with this Next version say it works in Server Functions and is fully supported under `next start`. It is best effort: a request lost because the server stopped is not retried, and the reader asks again.
+- How the mail limits stay silent. A request counts against the address typed and the site whether or not the address has an account (my call after review). Counting only real messages would let a visitor fill an address's limit with reset requests and then learn from the sign-up form whether it was full. The cost: three reset requests for an address hold back any other mail to it for the hour.
 
 Accepted with this choice: whoever controls the confirmed address controls the account. If a reader mistypes a new address and a stranger confirms it, that stranger can reset the password. The Account page shows the address, so the reader can see it and put it right.
 
@@ -54,19 +56,20 @@ When mail is not configured: the Forgot password page says "Password reset is no
 ## Rules
 
 - The address typed is matched against confirmed addresses without regard to case. An address still waiting to be confirmed matches nothing. The message goes to the address as stored on the account, never to the text that was typed.
-- The page answers before any message is sent and says the same thing in every case: no account, a limit reached, or a mail server that is down. A message that could not be sent is logged by its error codes and the reader's id, as confirmation messages are.
-- A reset link is single use, lasts one hour, and is stored as a hash like the other links. Making a new one for a reader removes their earlier ones.
+- Before it answers, the page only checks the shape of the address and counts the request against the client. Looking the address up, the mail limits, making the link and sending all run after the response. The answer is the same in every case: no account, a limit reached, or a mail server that is down. A message that could not be sent is logged by its error codes and the reader's id, as confirmation messages are, and its link is withdrawn.
+- A reset link is single use, lasts one hour, and is stored as a hash like the other links. A reader has at most one: the table allows one row per reader, and making a link replaces it.
+- Using a link removes its row in the same transaction that sets the password, and only the request that removed it goes on. Two presses of one link change the password once.
 - Resetting the password removes all of the reader's reset links and pending address links and ends all of their sessions, in one transaction with the new password hash.
 - A reset link also stops working when the reader changes their password on the Account page, and when they confirm an address, because the link was mailed to the address before it.
 - The new password follows the rules used everywhere else: 12 characters at least, the site's maximum at most, typed twice.
 - A reset clears the count of failed sign-ins for that reader from the client that made it (my call). A reader who was locked out by wrong guesses, the usual road to this page, can then sign in at once.
-- Limits, in memory like the existing ones: five requests an hour per client address, counted first and whatever address is typed. A message that is sent also counts against the existing mail limits of three an hour to one address, three for one reader and sixty for the site. Past any of them nothing is sent.
+- Limits, in memory like the existing ones: five requests an hour per client address, counted first and whatever address is typed. Each request then counts against the existing mail limits of three an hour to one address and sixty for the site, whether or not the address has an account. The limit of three an hour for one reader is counted when there is one. Past any of them nothing is sent.
 - Links are built from the site's canonical origin in `src/lib/site.ts`, never from the request.
 - The reset page is kept out of search and sends no referrer, as the confirm page does.
 
 ## Data
 
-- `password_tokens`: `id`, `reader_id` (deleted with the reader), `token_hash` (unique), `expires_at`, `created_at`.
+- `password_tokens`: `id`, `reader_id` (unique, deleted with the reader), `token_hash` (unique), `expires_at`, `created_at`.
 
 ## Removing `set-password`
 
@@ -77,7 +80,6 @@ When mail is not configured: the Forgot password page says "Password reset is no
 
 ## Left to the builder
 
-- How the page answers before the message goes out. Next's `after` is the likely tool, to be checked against the docs shipped in `node_modules/next/dist/docs/`.
 - Whether the reset links share helpers with `src/lib/email-tokens.ts`.
 - The wording of the pages beyond the lines quoted here.
 - How CI's image step makes the reader it then deletes.
