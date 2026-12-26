@@ -129,6 +129,12 @@ describe("moving a shared log to one log per reader", () => {
     ])
   })
 
+  it("drops a work that nobody read", async () => {
+    const [, works] = await state()
+    expect(works.map((row) => row.title)).not.toContain("Orphan")
+    expect(works).toHaveLength(5)
+  })
+
   it("leaves no helper column behind", async () => {
     const columns = await sql`
       SELECT column_name FROM information_schema.columns

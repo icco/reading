@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 
 import {
   addWork,
@@ -151,6 +151,96 @@ test("a reader cannot open the edit page of another reader's work", async ({
   const response = await page.goto(`${gracesWork}/edit`)
   expect(response?.status()).toBe(404)
   await expect(page.getByLabel("Title")).toHaveCount(0)
+})
+
+function everything() {
+  return withDatabase(async (sql) =>
+    JSON.stringify({
+      works: await sql`SELECT id, reader_id, title FROM works ORDER BY id`,
+      readings: await sql`
+        SELECT id, work_id, reader_id, started_on, finished_on
+        FROM readings ORDER BY id`,
+      notes: await sql`SELECT id, reading_id, body FROM notes ORDER BY id`,
+    })
+  )
+}
+
+// Points a form's hidden id at another row, as a hand-made request would.
+async function aim(form: Locator, field: string, id: number) {
+  await form
+    .locator(`input[name='${field}']`)
+    .evaluate((input: HTMLInputElement, value) => {
+      input.value = value
+    }, String(id))
+}
+
+test("forms aimed at another reader's rows change nothing", async ({
+  page,
+}) => {
+  const [theirs] = await withDatabase(
+    (sql) => sql`
+      SELECT g.work_id AS work, g.id AS reading, n.id AS note
+      FROM readings g
+      JOIN readers r ON r.id = g.reader_id
+      JOIN notes n ON n.reading_id = g.id
+      WHERE r.name = 'Grace'`
+  )
+  const before = await everything()
+  await signIn(page, "Ada")
+  await page.goto(adasWork)
+  const formWith = (button: string) =>
+    page
+      .locator("form")
+      .filter({ has: page.getByRole("button", { name: button }) })
+
+  const log = formWith("Log my reading")
+  await aim(log, "workId", theirs.work)
+  await log.getByRole("button").click()
+  await expect(log.getByRole("alert")).toHaveText(
+    "That entry no longer exists."
+  )
+
+  await page.getByText("Add a note", { exact: true }).click()
+  const add = formWith("Save note")
+  await aim(add, "readingId", theirs.reading)
+  await add.getByLabel("New note").fill("mine now")
+  await add.getByRole("button").click()
+  await expect(add.getByRole("alert")).toHaveText(
+    "That reading is not yours to add to."
+  )
+
+  await page.getByText("Edit dates", { exact: true }).click()
+  const dates = formWith("Save dates")
+  await aim(dates, "readingId", theirs.reading)
+  await dates.getByLabel("Finished").fill("2020-01-01")
+  await dates.getByRole("button").click()
+  await expect(dates.getByRole("alert")).toHaveText(
+    "That reading is not yours to change."
+  )
+
+  await page.getByText("Edit note", { exact: true }).click()
+  const edit = formWith("Save changes")
+  await aim(edit, "noteId", theirs.note)
+  await edit.getByLabel("Your note").fill("defaced")
+  await edit.getByRole("button").click()
+  await expect(edit.getByRole("alert")).toHaveText(
+    "That note is not yours to change."
+  )
+
+  const drop = formWith("Delete note")
+  await aim(drop, "noteId", theirs.note)
+  await drop.getByRole("button").click()
+  await expect(page.getByRole("article")).toContainText("The House is vast.")
+
+  await page.getByText("Delete", { exact: true }).click()
+  const remove = formWith("Delete reading")
+  await aim(remove, "readingId", theirs.reading)
+  await remove.getByRole("button").click()
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+
+  expect(await everything()).toBe(before)
+  await page.goto(gracesWork)
+  await expect(page.getByRole("main")).toContainText("Finished Mar 2, 2024")
 })
 
 test("a name from before the name rule still has its page", async ({
