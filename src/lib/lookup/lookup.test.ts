@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { Gemini } from "./gemini"
 import { isCached, normalizeQuery, suggest } from "./lookup"
-import { candidate, type Candidate, type Source } from "./types"
+import { type Candidate, candidate, type Source } from "./types"
 
 const book = (id: string, title: string) =>
   candidate({ id, source: "openlibrary", kind: "book", title })

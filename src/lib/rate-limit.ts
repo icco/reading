@@ -53,6 +53,9 @@ export const loginLimiter = new FailureLimiter()
 // forgiven, so this one is never reset.
 export const signUpLimiter = new FailureLimiter(5, 3_600_000)
 
+// Uncached lookups per reader in ten minutes. Each one can cost a Gemini call.
+export const lookupLimiter = new FailureLimiter(120, 600_000)
+
 const HOUR_MS = 3_600_000
 const mailToAddress = new FailureLimiter(3, HOUR_MS)
 const mailForReader = new FailureLimiter(3, HOUR_MS)
