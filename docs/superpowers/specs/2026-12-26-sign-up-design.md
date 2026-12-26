@@ -4,7 +4,7 @@
 
 Let anyone create an account on reading.natwelch.com and keep their own reading log there. The site stops being one shared list for Nat and Mel and becomes a place where each reader has their own page.
 
-This replaces parts of the [2026-12-25 design](2026-12-25-reading-log-design.md): the shared home page list, works shared between readers, notes shown to every signed-in reader, and "no sign-up" as a non-goal. Everything else in that design stands.
+This design supersedes the [2026-12-25 design](2026-12-25-reading-log-design.md) wherever the two differ, including the shared public list, shared works and editing permissions, notes shown to every signed-in reader, operator-only account creation, and the sign-up and reader-count non-goals. Requirements that do not conflict with this design still stand.
 
 ## Goals
 
