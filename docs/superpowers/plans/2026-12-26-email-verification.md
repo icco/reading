@@ -10,6 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-email-verification-design.md`. It adds to `docs/superpowers/specs/2026-12-26-sign-up-design.md`.
 
+## Changed after review
+
+The steps below are updated where review changed what shipped:
+
+- The link confirms the address and signs nobody in. Every session starts from the password.
+- A message that could not be sent leaves no link behind, and its error is logged by its codes only.
+- A new password, on the Account page or by `set-password`, removes the reader's links.
+- The browser tests keep reader ids across resets and start the mail sink for every test.
+
 ## Global Constraints
 
 - An address is at most 254 characters, checked for shape only, stored as typed and trimmed, and unique without regard to case.
@@ -200,12 +209,12 @@ expect(confirmationMessage("Ada", "tok")).toEqual({
 
 - [ ] **Step 1: Point the test server at the sink.** In `playwright.config.ts` the web server gets `SMTP_HOST: "127.0.0.1"`, `SMTP_PORT`, `SMTP_REQUIRE_TLS: "false"` and `EMAIL_FROM: "Reading Log <reading@example.com>"`.
 - [ ] **Step 2: Write the failing browser tests** in `e2e/signup.spec.ts`, and add the Email field to the existing ones. Each sends its own `X-Forwarded-For` and uses its own addresses:
-  - "signing up sends a link, and the link signs the reader in": after the form the address is `/signup/sent`, the heading is "Check your email", the page does not contain the address, and the header shows "Sign in". The message's subject is the one above. Its link shows "Confirm your email" and a "Confirm my email" button; pressing it opens `/readers/mary` with "Account" in the header.
+  - "a visitor signs up, confirms their address, signs in and lands on their own private log": after the form the address is `/signup/sent`, the heading is "Check your email", the page does not contain the address, and the header shows "Sign in". The message's subject is the one above. Its link shows "Confirm your email" and a "Confirm my email" button; pressing it opens `/login?confirmed=1` with "Your email is confirmed. Sign in to open your log." and "Sign in" still in the header. Signing in with the password opens `/readers/mary` with "Account" in the header.
   - "opening the link confirms nothing": after `page.goto(link)` alone, the reader's `email` is null and pressing the button still works.
   - "a link works once": opening it again after confirming shows "This link no longer works" and a link to sign in.
   - "a link stops working after 24 hours": with `expires_at` moved into the past, the page shows "This link no longer works".
   - "an address that has an account looks like any other, until its link is confirmed": signing up as Mary with `ADA@example.com` ends on the same `/signup/sent` page; confirming shows "This address already belongs to another account. Sign in to that one instead.", the header still shows "Sign in", and Mary has no address.
-  - "a fourth message to one address is refused, and its sign-up undone": the fourth sign-up with one address shows "Too many messages were sent to that address. Try again in an hour." and leaves no reader with that name.
+  - "a fourth message to one address is refused, and its sign-up undone": the fourth sign-up with one address shows "Too many messages were sent. Try again in an hour." and leaves no reader with that name.
   - "when the mail server is down, sign-up says so and the name stays free": with the sink stopped the form shows "The confirmation email could not be sent. Try again later."; with it started again the same name signs up.
   - "the name of a sign-up that was never confirmed is free once its link has expired": a second sign-up as Mary, after the first link expired, ends on `/signup/sent`, and one reader is named Mary.
 - [ ] **Step 3: Add to `scripts/smoke.mjs`,** which runs without mail settings: `/signup` answers 200, says "Sign-up is closed for now" and has no form; `/confirm` and `/confirm?token=nope` answer 200 with "This link no longer works" and `noindex`.
@@ -215,7 +224,7 @@ expect(confirmationMessage("Ada", "tok")).toEqual({
   - The sign-up page shows only "Sign-up is closed for now." when mail is off. Otherwise it adds an Email field (`type="email"`, `autoComplete="email"`) with the hint "We send one message to confirm it. Nobody else sees it."
   - `/signup/sent`: "Check your email", then "We sent a link to confirm your address. It works for 24 hours. If nothing arrives, sign in with your name and password to send it again."
   - `/confirm`: reads `token` with `findEmailToken`. Both states carry `robots: { index: false }` and `referrer: "no-referrer"`.
-  - `confirm`: `confirmEmail`, then `startSession` and a redirect to the reader's log; `"taken"` and `"invalid"` return the errors quoted above.
+  - `confirm`: `confirmEmail`, then a redirect to `/account` for the reader who is signed in and to `/login?confirmed=1` for anyone else. It starts no session. `"taken"` and `"invalid"` return the errors quoted above.
 - [ ] **Step 6: Run** `pnpm check && pnpm test && pnpm build && pnpm test:smoke && pnpm test:e2e`. Expected: PASS.
 - [ ] **Step 7: Update `AGENTS.md` and the README.** `AGENTS.md`: the confirm action joins sign-in and sign-up as an exception to `requireReader()`; an address is private to its reader; a reader without an address has no session; browser tests that send mail import `test` from `e2e/mail.ts` and use addresses of their own. README: the Readers section describes the email step.
 - [ ] **Step 8: Commit** `feat!: sign-up asks for an email and waits for it to be confirmed`.
@@ -234,7 +243,7 @@ expect(confirmationMessage("Ada", "tok")).toEqual({
 
 - [ ] **Step 1: Write the failing browser tests** in `e2e/auth.spec.ts`:
   - "a reader who has not confirmed is sent to the email step": after signing up, the right name and password open `/login/email`, which shows "Confirm your email to sign in" and fields for Name, Password and Email, and the header still shows "Sign in". A wrong password stays on `/login` with "That name and password do not match."
-  - "the email step sends a fresh link, to a corrected address": posting the name, the password and a different address gives "Check your email for the link. It works for 24 hours."; the first link no longer works; the new one signs the reader in with the corrected address.
+  - "the email step sends a fresh link, to a corrected address": posting the name, the password and a different address gives "Check your email for the link. It works for 24 hours."; the first link no longer works; the new one confirms the corrected address, and the reader signs in with their password.
   - "the email step checks the password again": a wrong password there gives "That name and password do not match." and sends nothing.
   - "an account from before meets the email step": a reader whose `email` was set to null by SQL cannot use an existing session (the header shows "Sign in"), is sent to `/login/email` on signing in, and after confirming sees their works again.
   - "the email step is of no use for a confirmed reader": posting Ada's name and password gives "This account's email is already confirmed. Sign in." and sends nothing.
