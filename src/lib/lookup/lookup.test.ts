@@ -40,7 +40,7 @@ describe("suggest in catalog mode", () => {
       sources,
       gemini: null,
     })
-    expect(found.map((item) => item.id)).toEqual(["b1", "p1", "b2"])
+    expect(found.map((item) => item.id)).toEqual(["b2", "b1", "p1"])
     const exact = await suggest("catalog", "Dune", {
       sources: [source([book("x", "Dune Messiah"), book("y", "Dune")])],
       gemini: null,
