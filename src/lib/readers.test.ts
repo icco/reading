@@ -1,12 +1,20 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { notes, readers, readings, works } from "./db/schema"
-import { addReader, makePublic, resetDb, testDb } from "./db/testing"
+import { emailTokens, notes, readers, readings, works } from "./db/schema"
+import {
+  addReader,
+  addUnconfirmedReader,
+  makePublic,
+  resetDb,
+  testDb,
+} from "./db/testing"
+import { createEmailToken, findEmailToken } from "./email-tokens"
 import { addNote } from "./notes"
 import {
   createReader,
   deleteReader,
   findReaderByName,
+  findReaderEmail,
   getReaderPage,
   readerPath,
   setPublic,
@@ -60,6 +68,26 @@ describe("readers", () => {
     expect((await findReaderByName(db, "Ada"))?.passwordHash).toBe("new")
     expect((await findReaderByName(db, "Grace"))?.passwordHash).toBe("hers")
     expect(grace.name).toBe("Grace")
+  })
+
+  it("lose the link they were sent when their password changes", async () => {
+    const ada = await addReader(db, "Ada", "old")
+    const grace = await addReader(db, "Grace", "hers")
+    await createEmailToken(db, ada.id, "ada@example.org")
+    const graces = await createEmailToken(db, grace.id, "grace@example.org")
+    await updatePassword(db, ada.id, "new")
+    expect(await db.select().from(emailTokens)).toHaveLength(1)
+    expect(await findEmailToken(db, graces)).not.toBeNull()
+  })
+})
+
+describe("a reader's address", () => {
+  it("is theirs to look up", async () => {
+    const ada = await addReader(db, "Ada")
+    const mary = await addUnconfirmedReader(db, "Mary")
+    expect(await findReaderEmail(db, ada.id)).toBe("ada@example.com")
+    expect(await findReaderEmail(db, mary.id)).toBeNull()
+    expect(await findReaderEmail(db, 999)).toBeNull()
   })
 })
 

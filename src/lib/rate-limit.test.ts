@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { clientAddress, FailureLimiter, signUpLimiter } from "./rate-limit"
+import {
+  allowMail,
+  clientAddress,
+  FailureLimiter,
+  signUpLimiter,
+} from "./rate-limit"
 
 const WINDOW = 900_000
 
@@ -139,5 +144,56 @@ describe("the sign-up limit", () => {
     for (let i = 0; i < 5; i++) signUpLimiter.attempt("203.0.113.8", 0)
     expect(signUpLimiter.attempt("203.0.113.8", 0)).toBe(false)
     expect(signUpLimiter.attempt("203.0.113.9", 0)).toBe(true)
+  })
+})
+
+// The limits are shared by the whole module, so each test has an hour of its own.
+describe("the mail limits", () => {
+  const HOUR = 3_600_000
+  const DAY = 24 * HOUR
+
+  it("refuse a fourth message to one address in an hour, whatever its case", () => {
+    const at = DAY
+    expect(allowMail("ada@example.com", 1, at)).toBe(true)
+    expect(allowMail("Ada@Example.com", 2, at + 1)).toBe(true)
+    expect(allowMail("ADA@EXAMPLE.COM", 3, at + 2)).toBe(true)
+    expect(allowMail("ada@example.com", 4, at + 3)).toBe(false)
+    expect(allowMail("ada@example.com", 4, at + HOUR - 1)).toBe(false)
+    expect(allowMail("ada@example.com", 4, at + HOUR)).toBe(true)
+  })
+
+  it("refuse a fourth message for one reader in an hour", () => {
+    const at = 2 * DAY
+    expect(allowMail("one@example.com", 7, at)).toBe(true)
+    expect(allowMail("two@example.com", 7, at)).toBe(true)
+    expect(allowMail("three@example.com", 7, at)).toBe(true)
+    expect(allowMail("four@example.com", 7, at)).toBe(false)
+    expect(allowMail("four@example.com", 8, at)).toBe(true)
+  })
+
+  it("refuse the sixty-first message in an hour", () => {
+    const at = 3 * DAY
+    for (let i = 0; i < 60; i++) {
+      expect(
+        allowMail(`reader${i}@example.com`, 100 + i, at + i),
+        String(i)
+      ).toBe(true)
+    }
+    expect(allowMail("late@example.com", 500, at + 60)).toBe(false)
+    expect(allowMail("late@example.com", 500, at + HOUR)).toBe(true)
+  })
+
+  it("count a refused message against nothing", () => {
+    const at = 4 * DAY
+    for (const reader of [1, 2, 3]) {
+      expect(allowMail("full@example.com", reader, at)).toBe(true)
+    }
+    for (let i = 0; i < 5; i++) {
+      expect(allowMail("full@example.com", 9, at)).toBe(false)
+    }
+    expect(allowMail("a@example.com", 9, at)).toBe(true)
+    expect(allowMail("b@example.com", 9, at)).toBe(true)
+    expect(allowMail("c@example.com", 9, at)).toBe(true)
+    expect(allowMail("d@example.com", 9, at)).toBe(false)
   })
 })

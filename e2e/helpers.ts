@@ -23,15 +23,19 @@ export async function withDatabase<T>(
   }
 }
 
-// Empties the database and creates the readers with the command the image ships.
+// Empties the database and creates the readers with the command the image
+// ships. Each has the confirmed address <name>@example.com. Ids are not
+// started over, because the mail limit per reader counts by id.
 export async function resetDatabase(): Promise<void> {
-  await withDatabase(
-    (sql) => sql`TRUNCATE readers, works RESTART IDENTITY CASCADE`
-  )
+  await withDatabase((sql) => sql`TRUNCATE readers, works CASCADE`)
   for (const [name, password] of Object.entries(passwords)) {
     execFileSync(
       process.execPath,
-      [".next/standalone/set-password.mjs", name],
+      [
+        ".next/standalone/set-password.mjs",
+        name,
+        `${name.toLowerCase()}@example.com`,
+      ],
       {
         input: `${password}\n`,
         stdio: ["pipe", "ignore", "inherit"],

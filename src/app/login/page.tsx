@@ -17,13 +17,23 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>
+  searchParams: Promise<{
+    next?: string | string[]
+    confirmed?: string | string[]
+  }>
 }) {
-  const next = safeNext((await searchParams).next)
+  const params = await searchParams
+  const next = safeNext(params.next)
   if (await currentReader()) redirect(next)
   return (
     <>
       <h1>Sign in</h1>
+      {/* Where the link leaves whoever pressed its button. */}
+      {params.confirmed === "1" && (
+        <p role="status" className="mt-4">
+          Your email is confirmed. Sign in to open your log.
+        </p>
+      )}
       <ActionForm action={signIn} className="mt-6 flex max-w-sm flex-col gap-4">
         <input type="hidden" name="next" value={next} />
         <label className="flex flex-col gap-1">

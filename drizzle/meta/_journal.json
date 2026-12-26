@@ -15,6 +15,13 @@
       "when": 1798274729399,
       "tag": "0001_owners",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798284540068,
+      "tag": "0002_emails",
+      "breakpoints": true
     }
   ]
 }

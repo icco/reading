@@ -140,6 +140,15 @@ describe("moving a shared log to one log per reader", () => {
     expect(works).toHaveLength(5)
   })
 
+  it("gives a reader from before no address", async () => {
+    const rows = await sql`SELECT name, email FROM readers ORDER BY name`
+    expect(rows.map((row) => [row.name, row.email])).toEqual([
+      ["Ada", null],
+      ["Edsger", null],
+      ["Grace", null],
+    ])
+  })
+
   it("leaves no helper column behind", async () => {
     const columns = await sql`
       SELECT column_name FROM information_schema.columns

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 
 import type { FormState } from "@/components/ActionForm"
 import { endSession, requireReader, sessionToken } from "@/lib/auth"
+import { sendConfirmation } from "@/lib/confirmation"
 import { getDb } from "@/lib/db/client"
 import {
   hashPassword,
@@ -16,10 +17,18 @@ import { loginLimiter } from "@/lib/rate-limit"
 import {
   deleteReader,
   findReaderByName,
+  findReaderEmail,
   setPublic,
   updatePassword,
 } from "@/lib/readers"
 import { deleteOtherSessions } from "@/lib/sessions"
+import { parseEmailField } from "@/lib/validation"
+
+const NOT_SENT = {
+  off: "Mail is not set up, so a link cannot be sent.",
+  limited: "Too many messages were sent. Try again in an hour.",
+  failed: "The email could not be sent. Try again later.",
+}
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : ""
@@ -56,6 +65,42 @@ export async function changePassword(
   const token = await sessionToken()
   if (token) await deleteOtherSessions(db, reader.id, token)
   return { message: "Password changed." }
+}
+
+// The address changes only when the link sent to the new one is confirmed.
+// The answer is the same whether or not another account has the address.
+export async function changeEmail(
+  _state: FormState,
+  form: FormData
+): Promise<FormState> {
+  const reader = await requireReader("/account")
+  const email = parseEmailField(form)
+  if (!email.ok) return { error: email.error }
+  const password = text(form.get("password"))
+  const key = `password|${reader.id}`
+  if (!loginLimiter.attempt(key)) {
+    return { error: "Too many attempts. Try again in a few minutes." }
+  }
+  const db = getDb()
+  const stored = await findReaderByName(db, reader.name)
+  const matches =
+    stored !== null &&
+    password.length <= MAX_PASSWORD_LENGTH &&
+    (await verifyPassword(password, stored.passwordHash))
+  if (!matches) {
+    return { error: "Your current password is wrong." }
+  }
+  loginLimiter.reset(key)
+  const current = await findReaderEmail(db, reader.id)
+  if (current?.toLowerCase() === email.value.toLowerCase()) {
+    return { error: "That is already your address." }
+  }
+  const sent = await sendConfirmation(db, reader, email.value)
+  if (sent !== "sent") return { error: NOT_SENT[sent] }
+  return {
+    message:
+      "Check your new address for the link. Your address changes when you confirm it.",
+  }
 }
 
 export async function setVisibility(form: FormData): Promise<void> {
