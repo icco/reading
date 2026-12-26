@@ -15,7 +15,7 @@ import { addReader, addUnconfirmedReader, resetDb, testDb } from "./db/testing"
 import { createEmailToken } from "./email-tokens"
 import type { MailSettings } from "./mail"
 import { sendPasswordReset } from "./password-reset"
-import { findPasswordToken } from "./password-tokens"
+import { findResetToken } from "./password-tokens"
 import { allowMail } from "./rate-limit"
 import { type Sink, startSink } from "./testing/smtp-sink"
 
@@ -72,7 +72,7 @@ describe("asking for a password reset", () => {
     expect(message.to).toBe("ada@example.com")
     expect(message.subject).toBe("Reset your password for Reading Log")
     expect(message.text).toContain("Hello Ada,")
-    expect(await findPasswordToken(db, tokenIn(message.text), now)).toEqual({
+    expect(await findResetToken(db, tokenIn(message.text), now)).toEqual({
       id: ada.id,
       name: "Ada",
     })
@@ -131,7 +131,7 @@ describe("asking for a password reset", () => {
     await sink.next("ada@example.com")
     const third = await sink.next("ada@example.com")
     expect(
-      await findPasswordToken(db, tokenIn(third.text), later(3))
+      await findResetToken(db, tokenIn(third.text), later(3))
     ).not.toBeNull()
   })
 

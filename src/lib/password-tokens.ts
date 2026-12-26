@@ -9,7 +9,7 @@ export const PASSWORD_LINK_MINUTES = 60
 
 // A reader has one reset link at a time. The table holds one row per reader,
 // so a new link replaces the one before, also when two are made at once.
-export async function createPasswordToken(
+export async function createResetToken(
   db: Db,
   readerId: number,
   now = new Date()
@@ -28,10 +28,7 @@ export async function createPasswordToken(
 }
 
 // Withdraws a link whose message never left.
-export async function deletePasswordToken(
-  db: Db,
-  token: string
-): Promise<void> {
+export async function deleteResetToken(db: Db, token: string): Promise<void> {
   if (!usable(token)) return
   await db
     .delete(passwordTokens)
@@ -39,7 +36,7 @@ export async function deletePasswordToken(
 }
 
 // Looks a link up without using it, so a page can be shown for it.
-export async function findPasswordToken(
+export async function findResetToken(
   db: Db,
   token: string,
   now = new Date()

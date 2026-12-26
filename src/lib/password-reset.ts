@@ -6,7 +6,7 @@ import {
   resetMessage,
   sendMail,
 } from "./mail"
-import { createPasswordToken, deletePasswordToken } from "./password-tokens"
+import { createResetToken, deleteResetToken } from "./password-tokens"
 import { allowMailFor, allowMailTo } from "./rate-limit"
 import { findReaderByEmail } from "./readers"
 
@@ -27,14 +27,14 @@ export async function sendPasswordReset(
   const reader = await findReaderByEmail(db, email)
   if (!reader) return "none"
   if (!allowMailFor(reader.id, now.getTime())) return "limited"
-  const token = await createPasswordToken(db, reader.id, now)
+  const token = await createResetToken(db, reader.id, now)
   try {
     await sendMail(settings, {
       to: reader.email,
       ...resetMessage(reader.name, token),
     })
   } catch (error) {
-    await deletePasswordToken(db, token)
+    await deleteResetToken(db, token)
     console.error(
       `Could not send a password reset email for reader ${reader.id}: ${errorCodes(error)}`
     )
