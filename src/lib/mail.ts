@@ -76,7 +76,8 @@ export async function sendMail(
 }
 
 // A mail error names the address in its message and in the server's reply,
-// so only its codes are logged, never the error itself.
+// and a failed query holds its values, so only an error's codes are logged,
+// never the error itself. A failed query keeps its code on what caused it.
 export function errorCodes(error: unknown): string {
   if (!(error instanceof Error)) return "unknown"
   const { code, originalCode, responseCode, command } = error as Error & {
@@ -90,7 +91,7 @@ export function errorCodes(error: unknown): string {
       ([, value]) => typeof value === "string" || typeof value === "number"
     )
     .map(([key, value]) => `${key}=${value}`)
-  return parts.join(" ") || "unknown"
+  return parts.join(" ") || errorCodes(error.cause)
 }
 
 export function confirmPath(token: string): string {

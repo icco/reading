@@ -87,7 +87,7 @@ export default async function SignUpPage() {
           type="password"
           label="Password"
           autoComplete="new-password"
-          hint={`At least ${MIN_PASSWORD_LENGTH} characters. A forgotten password cannot be reset by email, so keep it somewhere safe.`}
+          hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
         />
         <TextField
           id="repeat"

@@ -159,6 +159,23 @@ describe("the codes of a mail error", () => {
     expect(errorCodes(new Error("ada@example.com"))).toBe("unknown")
     expect(errorCodes("ada@example.com")).toBe("unknown")
   })
+
+  it("are taken from what caused it when it has none of its own", () => {
+    // A failed query is wrapped in an error whose message holds its values.
+    const down = Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    })
+    const wrapped = new Error("Failed query: select\nparams: ada@example.com", {
+      cause: down,
+    })
+    expect(errorCodes(wrapped)).toBe("code=ECONNREFUSED")
+    expect(
+      errorCodes(new Error("outer", { cause: new Error("ada@example.com") }))
+    ).toBe("unknown")
+    expect(errorCodes(new Error("outer", { cause: "ada@example.com" }))).toBe(
+      "unknown"
+    )
+  })
 })
 
 describe("sending", () => {
