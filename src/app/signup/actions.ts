@@ -23,7 +23,8 @@ const TAKEN = "That name is taken."
 const CLOSED = "Sign-up is closed for now."
 const NOT_SENT = {
   off: CLOSED,
-  limited: "Too many messages were sent to that address. Try again in an hour.",
+  // Said the same whichever limit it was: the address, or the whole site.
+  limited: "Too many messages were sent. Try again in an hour.",
   failed: "The confirmation email could not be sent. Try again later.",
 }
 

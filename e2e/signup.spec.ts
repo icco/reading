@@ -359,7 +359,7 @@ test("a fourth message to one address is refused, and its sign-up undone", async
   await fillSignUp(page, "Flood-4", "flood@example.com")
   await expectRefused(
     page,
-    "Too many messages were sent to that address. Try again in an hour."
+    "Too many messages were sent. Try again in an hour."
   )
   expect(await readersNamed("Flood-4")).toBe(0)
   expect(await readersNamed("Flood-3")).toBe(1)

@@ -106,13 +106,13 @@ try {
           `Someone took the name ${name} while you were typing. Nothing was changed.`
         )
       }
-      return { name: row.name, created: true }
+      return { name: row.name, created: true, confirmed: true }
     }
-    const [row] = await tx<{ name: string }[]>`
+    const [row] = await tx<{ name: string; email: string | null }[]>`
       UPDATE readers
       SET password_hash = ${hash}, email = COALESCE(${email}, email)
       WHERE id = ${existing.id}
-      RETURNING name
+      RETURNING name, email
     `
     if (!row) {
       throw new Error(
@@ -123,9 +123,14 @@ try {
     if (email !== null) {
       await tx`DELETE FROM email_tokens WHERE reader_id = ${existing.id}`
     }
-    return { name: row.name, created: false }
+    return { name: row.name, created: false, confirmed: row.email !== null }
   })
   console.log(`${reader.created ? "Created" : "Updated"} ${reader.name}`)
+  if (!reader.confirmed) {
+    console.error(
+      `${reader.name} has no confirmed email address, so the site will ask for one at sign-in. To set it here: set-password ${reader.name} <email>`
+    )
+  }
 } catch (error) {
   const taken =
     error instanceof postgres.PostgresError && error.code === UNIQUE_VIOLATION

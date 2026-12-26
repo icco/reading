@@ -4,7 +4,13 @@ import { eq, sql } from "drizzle-orm"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { emailTokens, readers, sessions } from "../src/lib/db/schema"
-import { addReader, makePublic, resetDb, testDb } from "../src/lib/db/testing"
+import {
+  addReader,
+  addUnconfirmedReader,
+  makePublic,
+  resetDb,
+  testDb,
+} from "../src/lib/db/testing"
 import { EMAIL_RULE } from "../src/lib/email-address"
 import { createEmailToken } from "../src/lib/email-tokens"
 import { NAME_RULE } from "../src/lib/names"
@@ -113,6 +119,20 @@ describe("set-password", () => {
     const [reader] = await db.select().from(readers)
     expect(await verifyPassword(second, reader.passwordHash)).toBe(true)
     expect(reader.isPublic).toBe(true)
+  })
+
+  it("says so when the reader it updated still has no address", async () => {
+    await addUnconfirmedReader(db, "Mary")
+    const result = await setPassword(["mary"], second)
+    expect(result).toEqual({
+      code: 0,
+      stdout: "Updated Mary\n",
+      stderr:
+        "Mary has no confirmed email address, so the site will ask for one at sign-in. To set it here: set-password Mary <email>\n",
+    })
+    const [reader] = await db.select().from(readers)
+    expect(await verifyPassword(second, reader.passwordHash)).toBe(true)
+    expect(reader.email).toBeNull()
   })
 
   it("needs an address to create a reader", async () => {
