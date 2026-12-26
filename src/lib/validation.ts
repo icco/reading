@@ -1,6 +1,8 @@
 import { z } from "zod"
 
 import type { Kind } from "./kinds"
+import { isValidName, NAME_RULE } from "./names"
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password"
 
 export interface WorkInput {
   kind: Kind
@@ -184,6 +186,31 @@ export function parseDates(form: FormData): Parsed<ReadingDates> {
 
 export function parseNote(form: FormData): Parsed<string> {
   return result(noteSchema.safeParse(text(form, "body")))
+}
+
+// The cheap checks on a sign-up. The password is taken as typed.
+export function parseSignUp(
+  form: FormData
+): Parsed<{ name: string; password: string }> {
+  const name = text(form, "name")
+  if (!isValidName(name)) return { ok: false, error: NAME_RULE }
+  const password = form.get("password")
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      ok: false,
+      error: `Use at least ${MIN_PASSWORD_LENGTH} characters.`,
+    }
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return {
+      ok: false,
+      error: `Use at most ${MAX_PASSWORD_LENGTH} characters.`,
+    }
+  }
+  if (form.get("repeat") !== password) {
+    return { ok: false, error: "The two passwords do not match." }
+  }
+  return { ok: true, value: { name, password } }
 }
 
 const HERE = "http://reading.invalid"

@@ -55,6 +55,21 @@ export async function getReaderPage(
   return { id: reader.id, name: reader.name, isPublic: reader.isPublic, own }
 }
 
+// Null when the name is taken, whatever its case. The database decides, so
+// two sign-ups for one name at once cannot both get it.
+export async function createReader(
+  db: Db,
+  name: string,
+  passwordHash: string
+): Promise<Reader | null> {
+  const [reader] = await db
+    .insert(readers)
+    .values({ name, passwordHash })
+    .onConflictDoNothing()
+    .returning({ id: readers.id, name: readers.name })
+  return reader ?? null
+}
+
 export async function updatePassword(
   db: Db,
   readerId: number,

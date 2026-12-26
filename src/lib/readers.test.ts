@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
+import { readers } from "./db/schema"
 import { addReader, makePublic, resetDb, testDb } from "./db/testing"
 import {
+  createReader,
   findReaderByName,
   getReaderPage,
   readerPath,
@@ -79,5 +81,38 @@ describe("a reader's page", () => {
     expect(await getReaderPage(db, ada, "Grace")).toBeNull()
     expect(await getReaderPage(db, null, "")).toBeNull()
     expect(await getReaderPage(db, null, "%")).toBeNull()
+  })
+})
+
+describe("creating a reader", () => {
+  it("stores the name as typed, with a private log", async () => {
+    const ada = await createReader(db, "Ada", "hash-a")
+    expect(ada).toEqual({ id: expect.any(Number), name: "Ada" })
+    expect(await findReaderByName(db, "ada")).toEqual({
+      id: ada!.id,
+      name: "Ada",
+      passwordHash: "hash-a",
+      isPublic: false,
+    })
+  })
+
+  it("refuses a name that is taken, whatever its case", async () => {
+    await createReader(db, "Ada", "hash-a")
+    expect(await createReader(db, "ada", "hash-b")).toBeNull()
+    expect(await createReader(db, "ADA", "hash-c")).toBeNull()
+    const rows = await db.select().from(readers)
+    expect(rows.map((row) => [row.name, row.passwordHash])).toEqual([
+      ["Ada", "hash-a"],
+    ])
+  })
+
+  it("gives the name to one of two sign-ups made at once", async () => {
+    const made = await Promise.all(
+      ["Ada", "ada", "ADA", "aDa"].map((name) =>
+        createReader(db, name, `hash-${name}`)
+      )
+    )
+    expect(made.filter((reader) => reader !== null)).toHaveLength(1)
+    expect(await db.select().from(readers)).toHaveLength(1)
   })
 })

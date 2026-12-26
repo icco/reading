@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import { parseKind } from "./kinds"
+import { NAME_RULE } from "./names"
 import {
   parseDates,
   parseId,
   parseNote,
+  parseSignUp,
   parseWork,
   safeNext,
 } from "./validation"
@@ -271,6 +273,79 @@ describe("parseNote", () => {
       ok: false,
       error: "Keep a note under 20000 characters.",
     })
+  })
+})
+
+describe("parseSignUp", () => {
+  const password = "correct horse battery"
+
+  function signUp(fields: Record<string, string>) {
+    return parseSignUp(
+      form({ name: "Ada", password, repeat: password, ...fields })
+    )
+  }
+
+  it("reads a name and a password typed twice", () => {
+    expect(signUp({})).toEqual({
+      ok: true,
+      value: { name: "Ada", password },
+    })
+  })
+
+  it("trims the name and leaves the password as typed", () => {
+    const padded = "  correct horse  "
+    expect(signUp({ name: " Ada ", password: padded, repeat: padded })).toEqual(
+      { ok: true, value: { name: "Ada", password: padded } }
+    )
+  })
+
+  it.each(["", "a", "A".repeat(31), "Ada Lovelace", "ada.l", "ada/l", ".."])(
+    "refuses the name %j",
+    (name) => {
+      expect(signUp({ name })).toEqual({ ok: false, error: NAME_RULE })
+    }
+  )
+
+  it("refuses a password under twelve characters", () => {
+    expect(signUp({ password: "elevenchars", repeat: "elevenchars" })).toEqual({
+      ok: false,
+      error: "Use at least 12 characters.",
+    })
+  })
+
+  it("accepts twelve and a thousand characters", () => {
+    for (const length of [12, 1000]) {
+      const long = "a".repeat(length)
+      expect(signUp({ password: long, repeat: long }).ok).toBe(true)
+    }
+  })
+
+  it("refuses a password over a thousand characters", () => {
+    const long = "a".repeat(1001)
+    expect(signUp({ password: long, repeat: long })).toEqual({
+      ok: false,
+      error: "Use at most 1000 characters.",
+    })
+  })
+
+  it("refuses two passwords that differ", () => {
+    expect(signUp({ repeat: `${password}x` })).toEqual({
+      ok: false,
+      error: "The two passwords do not match.",
+    })
+    expect(signUp({ repeat: ` ${password}` }).ok).toBe(false)
+  })
+
+  it("refuses a form without the fields", () => {
+    expect(parseSignUp(new FormData())).toEqual({
+      ok: false,
+      error: NAME_RULE,
+    })
+    const file = new FormData()
+    file.set("name", "Ada")
+    file.set("password", new Blob(["x"]))
+    file.set("repeat", new Blob(["x"]))
+    expect(parseSignUp(file).ok).toBe(false)
   })
 })
 
