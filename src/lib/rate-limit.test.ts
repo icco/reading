@@ -6,6 +6,7 @@ import {
   allowMailTo,
   clientAddress,
   FailureLimiter,
+  lookupLimiter,
   resetLimiter,
   signUpLimiter,
 } from "./rate-limit"
@@ -147,6 +148,19 @@ describe("the sign-up limit", () => {
     for (let i = 0; i < 5; i++) signUpLimiter.attempt("203.0.113.8", 0)
     expect(signUpLimiter.attempt("203.0.113.8", 0)).toBe(false)
     expect(signUpLimiter.attempt("203.0.113.9", 0)).toBe(true)
+  })
+})
+
+describe("the lookup limit", () => {
+  it("lets 120 lookups through in ten minutes for a reader", () => {
+    const allowed = Array.from({ length: 121 }, () =>
+      lookupLimiter.attempt("41", 0)
+    )
+    expect(allowed.filter(Boolean)).toHaveLength(120)
+    expect(allowed.at(-1)).toBe(false)
+    expect(lookupLimiter.attempt("41", 599_999)).toBe(false)
+    expect(lookupLimiter.attempt("41", 600_000)).toBe(true)
+    expect(lookupLimiter.attempt("42", 0)).toBe(true)
   })
 })
 

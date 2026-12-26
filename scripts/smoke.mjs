@@ -49,6 +49,11 @@ try {
   assert.equal(home.headers.get("x-content-type-options"), "nosniff")
   const csp = home.headers.get("content-security-policy") || ""
   assert.match(csp, /frame-ancestors 'none'/)
+  assert.match(
+    csp,
+    /img-src 'self' data: blob: https:\/\/covers\.openlibrary\.org https:\/\/archive\.org https:\/\/\*\.us\.archive\.org;/,
+    "Pages may show Open Library covers"
+  )
   const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] || ""
   assert.doesNotMatch(scriptSrc, /unsafe-inline|unsafe-eval/)
   const nonce = scriptSrc.match(/'nonce-([^']+)'/)?.[1]
@@ -138,6 +143,13 @@ try {
   }
   const health = await fetch(`${base}/healthz`)
   assert.deepEqual(await health.json(), { status: "ok" })
+  const lookup = await fetch(`${base}/add/lookup?q=dune`)
+  assert.equal(lookup.status, 401, "A lookup needs a signed-in reader")
+  assert.equal(lookup.headers.get("cache-control"), "private, no-store")
+  const crossSite = await fetch(`${base}/add/lookup?q=dune`, {
+    headers: { "Sec-Fetch-Site": "cross-site" },
+  })
+  assert.equal(crossSite.status, 403, "Another site cannot start a lookup")
   assert.equal(health.headers.get("cache-control"), "no-store")
   const robots = await fetch(`${base}/robots.txt`)
   assert.equal(robots.status, 200)

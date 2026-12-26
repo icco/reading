@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { describeDates, doiUrl, formatMoment, hostOf } from "./format"
+import { describeDates, doiUrl, formatMoment, hostOf, localDay } from "./format"
+
+describe("localDay", () => {
+  it("is the day where the code runs, not in UTC", () => {
+    expect(localDay(new Date(2026, 11, 3, 23, 30))).toBe("2026-12-03")
+    expect(localDay(new Date(2026, 0, 9, 0, 5))).toBe("2026-01-09")
+  })
+})
 
 describe("describeDates", () => {
   it("gives the span when both dates are set", () => {

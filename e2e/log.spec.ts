@@ -5,6 +5,7 @@ import {
   fillWork,
   makePublic,
   nav,
+  openAddForm,
   resetDatabase,
   signIn,
 } from "./helpers"
@@ -70,7 +71,7 @@ test("an empty log says so", async ({ page }) => {
 
 test("the form shows the fields of the chosen kind", async ({ page }) => {
   await signIn(page, "Ada")
-  await page.goto("/add")
+  await openAddForm(page)
   await expect(page.getByLabel("ISBN")).toBeVisible()
   await expect(page.getByLabel("Venue")).toHaveCount(0)
   await page.getByLabel("Kind").selectOption({ label: "Paper" })
@@ -87,7 +88,7 @@ test("a title of spaces is refused and the form keeps what was typed", async ({
   page,
 }) => {
   await signIn(page, "Ada")
-  await page.goto("/add")
+  await openAddForm(page)
   await fillWork(page, { kind: "Fanfic", title: "   ", author: "teapot" })
   await page.getByLabel("Fandom").fill("Earthsea")
   await page.getByLabel("Finished").fill("2025-12-31")
@@ -103,7 +104,7 @@ test("a title of spaces is refused and the form keeps what was typed", async ({
 
 test("a finish before the start is refused", async ({ page }) => {
   await signIn(page, "Ada")
-  await page.goto("/add")
+  await openAddForm(page)
   await fillWork(page, {
     title: "Backwards",
     started: "2026-03-05",
