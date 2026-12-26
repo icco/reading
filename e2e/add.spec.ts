@@ -85,6 +85,25 @@ test("a slow answer to an older query never replaces a newer one", async ({
   await expect(page.getByRole("option", { name: /Fast Dune/ })).toBeVisible()
 })
 
+test("the highlighted row stays put when suggestions arrive", async ({
+  page,
+}) => {
+  await box(page).fill("the dispossessed")
+  await box(page).press("ArrowUp")
+  await expect(
+    page.getByRole("option", { name: "None of these" })
+  ).toHaveAttribute("aria-selected", "true")
+  await expect(page.getByRole("option").first()).toContainText(
+    "The Dispossessed"
+  )
+  await expect(
+    page.getByRole("option", { name: "None of these" })
+  ).toHaveAttribute("aria-selected", "true")
+  await box(page).press("Enter")
+  await expect(page.getByLabel("Title")).toHaveValue("the dispossessed")
+  await expect(page.getByLabel("Author")).toHaveValue("")
+})
+
 test("None of these opens the empty form with the typed title", async ({
   page,
 }) => {

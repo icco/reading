@@ -51,7 +51,7 @@ try {
   assert.match(csp, /frame-ancestors 'none'/)
   assert.match(
     csp,
-    /img-src 'self' data: blob: https:\/\/covers\.openlibrary\.org;/,
+    /img-src 'self' data: blob: https:\/\/covers\.openlibrary\.org https:\/\/archive\.org https:\/\/\*\.us\.archive\.org;/,
     "Pages may show Open Library covers"
   )
   const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] || ""

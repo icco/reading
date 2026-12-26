@@ -13,6 +13,8 @@ interface Found {
   items: Candidate[]
 }
 
+const NONE = "none"
+
 const CATALOG_PAUSE_MS = 300
 const FANFIC_PAUSE_MS = 1000
 
@@ -59,7 +61,7 @@ export function WorkSearch({
   const id = useId()
   const [text, setText] = useState("")
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(-1)
+  const [active, setActive] = useState<string | null>(null)
   const [catalog, setCatalog] = useState<Found | null>(null)
   const [fanfic, setFanfic] = useState<Found | null>(null)
   const [pending, setPending] = useState<string | null>(null)
@@ -110,7 +112,8 @@ export function WorkSearch({
   const items = [...catalogItems, ...fanficItems]
   const total = items.length + 1
   const showList = open && query.length >= 3
-  const activeIndex = showList && active < total ? active : -1
+  const keys = [...items.map((item) => item.id), NONE]
+  const activeIndex = showList && active !== null ? keys.indexOf(active) : -1
   const optionId = (index: number) => `${id}-option-${index}`
   const searching = pending === query
   const status = error
@@ -132,17 +135,19 @@ export function WorkSearch({
       event.preventDefault()
       setOpen(true)
       const step = event.key === "ArrowDown" ? 1 : -1
-      setActive((current) => {
-        const from = current < total ? current : -1
-        if (from === -1) return step === 1 ? 0 : total - 1
-        return (from + step + total) % total
-      })
+      const next =
+        activeIndex === -1
+          ? step === 1
+            ? 0
+            : total - 1
+          : (activeIndex + step + total) % total
+      setActive(keys[next])
     } else if (event.key === "Enter" && activeIndex >= 0) {
       event.preventDefault()
       choose(activeIndex)
     } else if (event.key === "Escape") {
       setOpen(false)
-      setActive(-1)
+      setActive(null)
     }
   }
 
@@ -167,7 +172,7 @@ export function WorkSearch({
         onChange={(event) => {
           setText(event.target.value)
           setOpen(true)
-          setActive(-1)
+          setActive(null)
         }}
         onKeyDown={onKeyDown}
         className="input w-full"
