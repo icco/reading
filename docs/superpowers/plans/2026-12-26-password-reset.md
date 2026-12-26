@@ -48,19 +48,19 @@
 - Produces, in `src/lib/db/schema.ts`: `passwordTokens` for `password_tokens` with `id`, `readerId` (`reader_id`, not null, unique, cascade on reader delete), `tokenHash` (`token_hash`, not null, unique), `expiresAt`, `createdAt`.
 - Produces, in `src/lib/password-tokens.ts`:
   - `PASSWORD_LINK_MINUTES = 60`
-  - `createResetToken(db: Db, readerId: number, now = new Date()): Promise<string>`
-  - `deleteResetToken(db: Db, token: string): Promise<void>`
-  - `findResetToken(db: Db, token: string, now = new Date()): Promise<Reader | null>`
+  - `createPasswordToken(db: Db, readerId: number, now = new Date()): Promise<string>`
+  - `deletePasswordToken(db: Db, token: string): Promise<void>`
+  - `findPasswordToken(db: Db, token: string, now = new Date()): Promise<Reader | null>`
   - `resetPassword(db: Db, token: string, passwordHash: string, now = new Date()): Promise<Reader | null>`
 - Produces, in `src/lib/readers.ts`: `findReaderByEmail(db: Db, email: string): Promise<(Reader & { email: string }) | null>`.
 
 - [ ] **Step 1: Write the failing tests.** In `src/lib/password-tokens.test.ts`, with `now` fixed and `later = now + 60 minutes`:
   - "is 43 characters and only its hash is stored": the row's `tokenHash` is the SHA-256 hex of the token and `expiresAt` is `later`.
-  - "replaces the reader's earlier one": after two `createResetToken` calls the first is not found, the second is, and the table has one row.
+  - "replaces the reader's earlier one": after two `createPasswordToken` calls the first is not found, the second is, and the table has one row.
   - "is one per reader even when two are made at once": `Promise.all` of two creates leaves one row, and exactly one of the two tokens is found.
   - "leaves another reader's link alone".
-  - "is found with its reader, and not when unknown, empty, too long or an hour old": `findResetToken` gives `{ id, name: "Ada" }` at `now` and null at `later`.
-  - "is withdrawn": `deleteResetToken` removes it and ignores `""` and an unknown token.
+  - "is found with its reader, and not when unknown, empty, too long or an hour old": `findPasswordToken` gives `{ id, name: "Ada" }` at `now` and null at `later`.
+  - "is withdrawn": `deletePasswordToken` removes it and ignores `""` and an unknown token.
   - "sets the password, and ends the link, the sessions and a pending address link": after `resetPassword(db, token, "new")` the result is `{ id, name: "Ada" }`, the stored hash is `"new"`, `password_tokens`, `sessions` and `email_tokens` have no row for Ada, and Grace's session, link and hash are untouched.
   - "works once": a second `resetPassword` with the same token is null and the hash stays `"new"`.
   - "lets one of two presses win": `Promise.all` of two `resetPassword` calls with hashes `"a"` and `"b"` gives one reader and one null, and the stored hash is the winner's.
@@ -70,7 +70,7 @@
   - `src/lib/readers.test.ts`: "lose their reset link when their password changes" (`updatePassword` removes Ada's reset link and keeps Grace's); "are found by their address whatever its case or padding" (`findReaderByEmail(db, " ADA@Example.com ")` is `{ id, name: "Ada", email: "ada@example.com" }`); "are not found by an address that is unknown, empty, or only waiting to be confirmed" (a reader with an `email_tokens` row for `mary@example.com` and no address is not found by it).
   - `src/lib/email-tokens.test.ts`: "confirming removes the reader's reset link", and another reader's stays.
 - [ ] **Step 3: Run them.** `pnpm exec vitest run src/lib/password-tokens.test.ts src/lib/readers.test.ts src/lib/email-tokens.test.ts`. Expected: the new tests fail, the old ones pass.
-- [ ] **Step 4: Implement.** Add the table and run `pnpm db:generate --name=password_resets`. `createResetToken` is one `INSERT ... ON CONFLICT (reader_id) DO UPDATE` of the hash, expiry and creation time. `resetPassword` runs one transaction: find the link's reader; lock that reader's `email_tokens` rows, the order `confirmEmail` and `updatePassword` lock in, so a reset that meets either waits for it; delete the row by hash where it has not expired, returning `reader_id`; stop with null when nothing was deleted; update the hash; delete the reader's `email_tokens` and `sessions`. `updatePassword` and `confirmEmail` delete the reader's `password_tokens` inside their transactions.
+- [ ] **Step 4: Implement.** Add the table and run `pnpm db:generate --name=password_resets`. `createPasswordToken` is one `INSERT ... ON CONFLICT (reader_id) DO UPDATE` of the hash, expiry and creation time. `resetPassword` runs one transaction: find the link's reader; lock that reader's `email_tokens` rows, the order `confirmEmail` and `updatePassword` lock in, so a reset that meets either waits for it; delete the row by hash where it has not expired, returning `reader_id`; stop with null when nothing was deleted; update the hash; delete the reader's `email_tokens` and `sessions`. `updatePassword` and `confirmEmail` delete the reader's `password_tokens` inside their transactions.
 - [ ] **Step 5: Run** `pnpm test`. Expected: all pass.
 - [ ] **Step 6: Commit** `feat: store reset links, one per reader, and reset a password with one`.
 
@@ -83,7 +83,7 @@
 
 **Interfaces:**
 
-- Consumes: `createResetToken`, `deleteResetToken`, `findReaderByEmail` from Task 1.
+- Consumes: `createPasswordToken`, `deletePasswordToken`, `findReaderByEmail` from Task 1.
 - Produces, in `src/lib/rate-limit.ts`: `resetLimiter` (five an hour, keyed by client address), `allowMailTo(address: string, now = Date.now()): boolean` (counts the address and the site, refuses past either and then counts neither), `allowMailFor(readerId: number, now = Date.now()): boolean`. They share the counters `allowMail` uses.
 - Produces, in `src/lib/mail.ts`: `errorCodes(error: unknown): string` (moved from `confirmation.ts`, which now imports it), `resetPath(token: string): string` (`/reset?token=...`), `resetMessage(name: string, token: string): { subject: string; text: string }`.
 - Produces, in `src/lib/password-reset.ts`: `type ResetSent = "sent" | "none" | "off" | "limited" | "failed"` and `sendPasswordReset(db: Db, email: string, settings: MailSettings | null = mailSettings(), now = new Date()): Promise<ResetSent>`.
@@ -123,7 +123,7 @@
 
 **Interfaces:**
 
-- Consumes: `sendPasswordReset`, `resetLimiter`, `findResetToken`, `resetPassword`, `Sink.delay`.
+- Consumes: `sendPasswordReset`, `resetLimiter`, `findPasswordToken`, `resetPassword`, `Sink.delay`.
 - Produces, in `src/lib/validation.ts`: `parseNewPassword(form: FormData): Parsed<string>`, reading `password` and `repeat`. `parseSignUp` uses it for its password checks.
 - Produces: `requestReset(state: FormState, form: FormData): Promise<FormState>` and `choosePassword(state: FormState, form: FormData): Promise<FormState>`.
 - Produces, in `e2e/helpers.ts`: `addReader(name: string, password: string): Promise<void>`, which writes a reader with the confirmed address `<name>@example.com` and the site's own hash.
@@ -153,7 +153,7 @@ Copy, exact:
 - [ ] **Step 2: Run them.** `pnpm exec vitest run src/lib/validation.test.ts`, `pnpm build && pnpm test:smoke`, `pnpm exec playwright test e2e/reset.spec.ts`. Expected: the new checks fail.
 - [ ] **Step 3: Implement.**
   - `requestReset`: mail off returns the closed line as an error. Then `parseEmailField`, then `resetLimiter.attempt(clientAddress(...))`, then `after(() => sendPasswordReset(...))` with a catch that logs `A password reset request failed: ${errorCodes(error)}`, then the answer as `message`. A malformed address does not count against the client, as at sign-up.
-  - `choosePassword`: token from the hidden field, `parseNewPassword`, then `findResetToken` before the slow hash so a made-up token costs nothing, then `resetPassword`. Null at either point returns the dead-link error. On success clear `loginLimiter` for `${clientAddress}|${reader.name.toLowerCase()}`, end the browser's own session, whoever it belongs to, and redirect to `/login?reset=1`. It starts no session.
+  - `choosePassword`: token from the hidden field, `parseNewPassword`, then `findPasswordToken` before the slow hash so a made-up token costs nothing, then `resetPassword`. Null at either point returns the dead-link error. On success clear `loginLimiter` for `${clientAddress}|${reader.name.toLowerCase()}`, end the browser's own session, whoever it belongs to, and redirect to `/login?reset=1`. It starts no session.
   - The Forgot password page does not redirect a signed-in reader.
   - Sign-up's password hint loses its sentence about reset.
   - README: the Readers section describes Forgot password in place of "There is no password reset by email". Deploying gains the reset limit of five requests per client an hour.

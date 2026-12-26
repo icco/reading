@@ -8,9 +8,9 @@ import { emailTokens, passwordTokens, readers, sessions } from "./db/schema"
 import { addReader, resetDb, testDb } from "./db/testing"
 import { createEmailToken, findEmailToken } from "./email-tokens"
 import {
-  createResetToken,
-  deleteResetToken,
-  findResetToken,
+  createPasswordToken,
+  deletePasswordToken,
+  findPasswordToken,
   PASSWORD_LINK_MINUTES,
   resetPassword,
 } from "./password-tokens"
@@ -42,7 +42,7 @@ describe("a reset link", () => {
 
   it("is 43 characters and only its hash is stored", async () => {
     const ada = await addReader(db, "Ada")
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const [row] = await links(ada.id)
     expect(row.tokenHash).toBe(createHash("sha256").update(token).digest("hex"))
@@ -52,22 +52,22 @@ describe("a reset link", () => {
 
   it("replaces the reader's earlier one", async () => {
     const ada = await addReader(db, "Ada")
-    const first = await createResetToken(db, ada.id, now)
-    const second = await createResetToken(db, ada.id, now)
-    expect(await findResetToken(db, first, now)).toBeNull()
-    expect(await findResetToken(db, second, now)).not.toBeNull()
+    const first = await createPasswordToken(db, ada.id, now)
+    const second = await createPasswordToken(db, ada.id, now)
+    expect(await findPasswordToken(db, first, now)).toBeNull()
+    expect(await findPasswordToken(db, second, now)).not.toBeNull()
     expect(await db.select().from(passwordTokens)).toHaveLength(1)
   })
 
   it("is one per reader even when two are made at once", async () => {
     const ada = await addReader(db, "Ada")
     const made = await Promise.all([
-      createResetToken(db, ada.id, now),
-      createResetToken(db, ada.id, now),
+      createPasswordToken(db, ada.id, now),
+      createPasswordToken(db, ada.id, now),
     ])
     expect(await db.select().from(passwordTokens)).toHaveLength(1)
     const found = await Promise.all(
-      made.map((token) => findResetToken(db, token, now))
+      made.map((token) => findPasswordToken(db, token, now))
     )
     expect(found.filter(Boolean)).toHaveLength(1)
   })
@@ -75,10 +75,10 @@ describe("a reset link", () => {
   it("leaves another reader's link alone", async () => {
     const ada = await addReader(db, "Ada")
     const grace = await addReader(db, "Grace")
-    const graces = await createResetToken(db, grace.id, now)
-    await createResetToken(db, ada.id, now)
-    await createResetToken(db, ada.id, now)
-    expect(await findResetToken(db, graces, now)).toEqual({
+    const graces = await createPasswordToken(db, grace.id, now)
+    await createPasswordToken(db, ada.id, now)
+    await createPasswordToken(db, ada.id, now)
+    expect(await findPasswordToken(db, graces, now)).toEqual({
       id: grace.id,
       name: "Grace",
     })
@@ -86,34 +86,34 @@ describe("a reset link", () => {
 
   it("is found with its reader, and not when unknown, empty, too long or an hour old", async () => {
     const ada = await addReader(db, "Ada")
-    const token = await createResetToken(db, ada.id, now)
-    expect(await findResetToken(db, token, now)).toEqual({
+    const token = await createPasswordToken(db, ada.id, now)
+    expect(await findPasswordToken(db, token, now)).toEqual({
       id: ada.id,
       name: "Ada",
     })
     const almost = new Date(later.getTime() - 1)
-    expect(await findResetToken(db, token, almost)).not.toBeNull()
-    expect(await findResetToken(db, token, later)).toBeNull()
+    expect(await findPasswordToken(db, token, almost)).not.toBeNull()
+    expect(await findPasswordToken(db, token, later)).toBeNull()
     for (const other of ["", "nope", "a".repeat(129), `${token}\u0000`]) {
-      expect(await findResetToken(db, other, now)).toBeNull()
+      expect(await findPasswordToken(db, other, now)).toBeNull()
     }
   })
 
   it("is withdrawn, and another reader's stays", async () => {
     const ada = await addReader(db, "Ada")
     const grace = await addReader(db, "Grace")
-    const adas = await createResetToken(db, ada.id, now)
-    const graces = await createResetToken(db, grace.id, now)
-    await deleteResetToken(db, adas)
-    await deleteResetToken(db, "")
-    await deleteResetToken(db, "no such link")
-    expect(await findResetToken(db, adas, now)).toBeNull()
-    expect(await findResetToken(db, graces, now)).not.toBeNull()
+    const adas = await createPasswordToken(db, ada.id, now)
+    const graces = await createPasswordToken(db, grace.id, now)
+    await deletePasswordToken(db, adas)
+    await deletePasswordToken(db, "")
+    await deletePasswordToken(db, "no such link")
+    expect(await findPasswordToken(db, adas, now)).toBeNull()
+    expect(await findPasswordToken(db, graces, now)).not.toBeNull()
   })
 
   it("goes with the reader", async () => {
     const ada = await addReader(db, "Ada")
-    await createResetToken(db, ada.id, now)
+    await createPasswordToken(db, ada.id, now)
     await deleteReader(db, ada.id)
     expect(await db.select().from(passwordTokens)).toEqual([])
   })
@@ -133,8 +133,8 @@ describe("resetting a password", () => {
       "grace@example.org",
       now
     )
-    const gracesLink = await createResetToken(db, grace.id, now)
-    const token = await createResetToken(db, ada.id, now)
+    const gracesLink = await createPasswordToken(db, grace.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
 
     expect(await resetPassword(db, token, "new", now)).toEqual({
       id: ada.id,
@@ -159,12 +159,12 @@ describe("resetting a password", () => {
       name: "Grace",
     })
     expect(await findEmailToken(db, gracesAddress, now)).not.toBeNull()
-    expect(await findResetToken(db, gracesLink, now)).not.toBeNull()
+    expect(await findPasswordToken(db, gracesLink, now)).not.toBeNull()
   })
 
   it("keeps the reader's address and their log's visibility", async () => {
     const ada = await addReader(db, "Ada", "old")
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     await resetPassword(db, token, "new", now)
     const [row] = await db.select().from(readers)
     expect(row.email).toBe("ada@example.com")
@@ -173,7 +173,7 @@ describe("resetting a password", () => {
 
   it("works once", async () => {
     const ada = await addReader(db, "Ada", "old")
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     await resetPassword(db, token, "new", now)
     expect(await resetPassword(db, token, "again", now)).toBeNull()
     expect(await hashOf("Ada")).toBe("new")
@@ -181,7 +181,7 @@ describe("resetting a password", () => {
 
   it("lets one of two presses win", async () => {
     const ada = await addReader(db, "Ada", "old")
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     const pressed = await Promise.all([
       resetPassword(db, token, "a", now),
       resetPassword(db, token, "b", now),
@@ -204,7 +204,7 @@ describe("resetting a password", () => {
   it("waits for an address being confirmed, which ends the link", async () => {
     const ada = await addReader(db, "Ada", "old")
     await createEmailToken(db, ada.id, "ada@example.org", now)
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     let reset: ReturnType<typeof settled> | undefined
     // The steps of confirmEmail, in its order.
     await db.transaction(async (tx) => {
@@ -229,7 +229,7 @@ describe("resetting a password", () => {
   it("waits for a password being changed, which ends the link", async () => {
     const ada = await addReader(db, "Ada", "old")
     await createEmailToken(db, ada.id, "ada@example.org", now)
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     let reset: ReturnType<typeof settled> | undefined
     // The steps of updatePassword, in its order.
     await db.transaction(async (tx) => {
@@ -248,7 +248,7 @@ describe("resetting a password", () => {
 
   it("does nothing an hour later, or for an unknown, empty or too long token", async () => {
     const ada = await addReader(db, "Ada", "old")
-    const token = await createResetToken(db, ada.id, now)
+    const token = await createPasswordToken(db, ada.id, now)
     expect(await resetPassword(db, token, "new", later)).toBeNull()
     for (const other of ["", "nope", "a".repeat(129), `${token}\u0000`]) {
       expect(await resetPassword(db, other, "new", now)).toBeNull()

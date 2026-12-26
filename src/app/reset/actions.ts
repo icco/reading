@@ -7,7 +7,7 @@ import type { FormState } from "@/components/ActionForm"
 import { endSession } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { hashPassword } from "@/lib/password"
-import { findResetToken, resetPassword } from "@/lib/password-tokens"
+import { findPasswordToken, resetPassword } from "@/lib/password-tokens"
 import { clientAddress, loginLimiter } from "@/lib/rate-limit"
 import { parseNewPassword } from "@/lib/validation"
 
@@ -26,7 +26,7 @@ export async function choosePassword(
   if (!password.ok) return { error: password.error }
   const db = getDb()
   // Looked up before the slow hash, so a made-up link costs nothing.
-  if (!(await findResetToken(db, token))) return { error: DEAD }
+  if (!(await findPasswordToken(db, token))) return { error: DEAD }
   const reader = await resetPassword(
     db,
     token,

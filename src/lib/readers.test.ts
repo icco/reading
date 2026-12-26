@@ -10,7 +10,7 @@ import {
 } from "./db/testing"
 import { createEmailToken, findEmailToken } from "./email-tokens"
 import { addNote } from "./notes"
-import { createResetToken, findResetToken } from "./password-tokens"
+import { createPasswordToken, findPasswordToken } from "./password-tokens"
 import {
   createReader,
   deleteReader,
@@ -85,11 +85,11 @@ describe("readers", () => {
   it("lose their reset link when their password changes", async () => {
     const ada = await addReader(db, "Ada", "old")
     const grace = await addReader(db, "Grace", "hers")
-    const adas = await createResetToken(db, ada.id)
-    const graces = await createResetToken(db, grace.id)
+    const adas = await createPasswordToken(db, ada.id)
+    const graces = await createPasswordToken(db, grace.id)
     await updatePassword(db, ada.id, "new")
-    expect(await findResetToken(db, adas)).toBeNull()
-    expect(await findResetToken(db, graces)).not.toBeNull()
+    expect(await findPasswordToken(db, adas)).toBeNull()
+    expect(await findPasswordToken(db, graces)).not.toBeNull()
   })
 
   it("are found by their address whatever its case or padding", async () => {

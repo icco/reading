@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/ActionForm"
 import { SubmitButton } from "@/components/SubmitButton"
 import { getDb } from "@/lib/db/client"
 import { MIN_PASSWORD_LENGTH } from "@/lib/password"
-import { findResetToken } from "@/lib/password-tokens"
+import { findPasswordToken } from "@/lib/password-tokens"
 
 import { choosePassword } from "./actions"
 
@@ -25,7 +25,7 @@ export default async function ResetPage({
 }) {
   const { token } = await searchParams
   const reader =
-    typeof token === "string" ? await findResetToken(getDb(), token) : null
+    typeof token === "string" ? await findPasswordToken(getDb(), token) : null
   if (typeof token !== "string" || !reader) {
     return (
       <>
