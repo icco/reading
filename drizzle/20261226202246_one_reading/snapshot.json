@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "29923c95-c2c4-429e-a232-721069302f4d",
+  "prevIds": [
+    "fa15c1d4-a411-430c-9003-42ff3fff1519"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "readings",
+        "readings_work_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.readings_work_id_idx",
+        "n|idx|public.readings_work_id_idx",
+        "e|idx|public.readings_work_id_idx",
+        "n|rel|public.readings_work_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.readings",
+        "n|sch|public",
+        "n|col|public.readings.work_id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "8dbef09c38f654c7"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"readings_work_id_idx\"]",
+      "set": {
+        "isUnique": true
+      }
+    }
+  ]
+}

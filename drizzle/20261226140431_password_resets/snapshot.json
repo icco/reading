@@ -1,0 +1,216 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0d689d25-bf50-481d-99a8-d25e29ce01c6",
+  "prevIds": [
+    "2323df68-3b0c-4551-8668-4779b8e88b24"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "password_tokens"
+      ],
+      "writes": [
+        "s|tbl|public.password_tokens",
+        "n|tbl|public.password_tokens",
+        "e|tbl|public.password_tokens",
+        "n|rel|public.password_tokens",
+        "n|type|public.password_tokens",
+        "n|rel|public.password_tokens_pkey",
+        "n|rel|public.password_tokens_reader_id_unique",
+        "n|rel|public.password_tokens_token_hash_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "password_tokens"
+      ],
+      "writes": [
+        "s|fk|public.password_tokens.password_tokens_reader_id_readers_id_fk",
+        "n|fk|public.password_tokens.password_tokens_reader_id_readers_id_fk",
+        "e|fk|public.password_tokens.password_tokens_reader_id_readers_id_fk",
+        "n|con|public.password_tokens.password_tokens_reader_id_readers_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.password_tokens",
+        "n|sch|public",
+        "n|tbl|public.readers",
+        "n|sch|public",
+        "n|col|public.password_tokens.reader_id",
+        "n|col|public.readers.id",
+        "e|uniqueness|public.readers.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "password_tokens",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "password_tokens_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "reader_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "password_tokens_reader_id_readers_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "reader_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "readers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "password_tokens_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "password_tokens_reader_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "reader_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "password_tokens",
+        "name": "password_tokens_token_hash_unique",
+        "nameExplicit": false,
+        "columns": [
+          "token_hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fa15c1d4-a411-430c-9003-42ff3fff1519",
+  "prevIds": [
+    "0d689d25-bf50-481d-99a8-d25e29ce01c6"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "works",
+        "kind"
+      ],
+      "writes": [
+        "s|col|public.works.kind",
+        "n|col|public.works.kind",
+        "e|col|public.works.kind"
+      ],
+      "reads": [
+        "n|tbl|public.works",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "work_kind"
+      ],
+      "writes": [
+        "s|enum|public.work_kind",
+        "n|enum|public.work_kind",
+        "e|enum|public.work_kind",
+        "n|type|public.work_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"work_kind\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"works\",\"kind\"]"
+    }
+  ]
+}

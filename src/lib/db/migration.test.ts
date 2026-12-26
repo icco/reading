@@ -1,13 +1,5 @@
-import { randomUUID } from "node:crypto"
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { createHash, randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 
 import { drizzle } from "drizzle-orm/postgres-js"
@@ -29,29 +21,31 @@ const current = path.join(process.cwd(), "drizzle")
 const admin = postgres(baseUrl, { max: 1, onnotice: () => {} })
 let sql: postgres.Sql
 let created = false
-let first = ""
 
-// The schema as the first release left it, holding rows from before entries.
+// The schema as the first release left it, holding rows from before entries,
+// with the migrations table as the migrator of that release wrote it.
 beforeAll(async () => {
   await admin.unsafe(`CREATE DATABASE ${name}`)
   created = true
   sql = postgres(scratchUrl.href, { max: 1, onnotice: () => {} })
 
-  first = await mkdtemp(path.join(tmpdir(), "reading-migration-"))
-  await mkdir(path.join(first, "meta"))
-  await copyFile(
-    path.join(current, "0000_init.sql"),
-    path.join(first, "0000_init.sql")
+  const init = await readFile(
+    path.join(current, "20261225211032_init", "migration.sql"),
+    "utf8"
   )
-  const journal = JSON.parse(
-    await readFile(path.join(current, "meta", "_journal.json"), "utf8")
-  )
-  journal.entries = journal.entries.slice(0, 1)
-  await writeFile(
-    path.join(first, "meta", "_journal.json"),
-    JSON.stringify(journal)
-  )
-  await migrate(drizzle({ client: sql }), { migrationsFolder: first })
+  for (const statement of init.split("--> statement-breakpoint")) {
+    await sql.unsafe(statement)
+  }
+  await sql`CREATE SCHEMA drizzle`
+  await sql`
+    CREATE TABLE drizzle.__drizzle_migrations (
+      id SERIAL PRIMARY KEY,
+      hash text NOT NULL,
+      created_at bigint
+    )`
+  await sql`
+    INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
+    VALUES (${createHash("sha256").update(init).digest("hex")}, 1798233032150)`
 
   await sql`INSERT INTO readers (name, password_hash) VALUES ('Ada', 'x'), ('Grace', 'x'), ('Edsger', 'x')`
   await sql`
@@ -80,7 +74,6 @@ afterAll(async () => {
   await sql?.end()
   if (created) await admin.unsafe(`DROP DATABASE ${name}`)
   await admin.end()
-  if (first) await rm(first, { recursive: true })
 })
 
 function state() {
