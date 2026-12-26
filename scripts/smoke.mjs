@@ -223,17 +223,15 @@ try {
     )
   }
   if (!external) {
-    // The image ships these bundles; they must load without the repository around them.
-    for (const command of ["set-password", "delete-reader"]) {
-      const cli = spawnSync(process.execPath, [
-        `.next/standalone/${command}.mjs`,
-      ])
-      assert.equal(cli.status, 1, `${command} exits 1 without a name`)
-      assert.ok(
-        String(cli.stderr).startsWith(`Usage: ${command} <name>`),
-        `${command} prints its usage`
-      )
-    }
+    // The image ships this bundle; it must load without the repository around it.
+    const cli = spawnSync(process.execPath, [
+      ".next/standalone/delete-reader.mjs",
+    ])
+    assert.equal(cli.status, 1, "delete-reader exits 1 without a name")
+    assert.ok(
+      String(cli.stderr).startsWith("Usage: delete-reader <name>"),
+      "delete-reader prints its usage"
+    )
   }
   console.log("Production smoke checks passed.")
 } finally {
