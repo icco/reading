@@ -2,6 +2,7 @@ import type { Db } from "./db/client"
 import { createEmailToken, deleteEmailToken } from "./email-tokens"
 import {
   confirmationMessage,
+  errorCodes,
   type MailSettings,
   mailSettings,
   sendMail,
@@ -10,24 +11,6 @@ import { allowMail } from "./rate-limit"
 import type { Reader } from "./readers"
 
 export type Sent = "sent" | "off" | "limited" | "failed"
-
-// A mail error names the address in its message and in the server's reply,
-// so only its codes are logged, never the error itself.
-function codes(error: unknown): string {
-  if (!(error instanceof Error)) return "unknown"
-  const { code, originalCode, responseCode, command } = error as Error & {
-    code?: unknown
-    originalCode?: unknown
-    responseCode?: unknown
-    command?: unknown
-  }
-  const parts = Object.entries({ code, originalCode, responseCode, command })
-    .filter(
-      ([, value]) => typeof value === "string" || typeof value === "number"
-    )
-    .map(([key, value]) => `${key}=${value}`)
-  return parts.join(" ") || "unknown"
-}
 
 // The one way a confirmation link leaves the site: for sign-up, for the email
 // step at sign-in and for a change of address. Nothing is stored or sent when
@@ -51,7 +34,7 @@ export async function sendConfirmation(
   } catch (error) {
     await deleteEmailToken(db, token)
     console.error(
-      `Could not send a confirmation email for reader ${reader.id}: ${codes(error)}`
+      `Could not send a confirmation email for reader ${reader.id}: ${errorCodes(error)}`
     )
     return "failed"
   }

@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   allowMail,
+  allowMailFor,
+  allowMailTo,
   clientAddress,
   FailureLimiter,
   lookupLimiter,
+  resetLimiter,
   signUpLimiter,
 } from "./rate-limit"
 
@@ -209,5 +212,75 @@ describe("the mail limits", () => {
     expect(allowMail("b@example.com", 9, at)).toBe(true)
     expect(allowMail("c@example.com", 9, at)).toBe(true)
     expect(allowMail("d@example.com", 9, at)).toBe(false)
+  })
+})
+
+// A reset request counts like a message whether or not one is sent. These
+// share the counters above, so each test has an hour of its own here too.
+describe("the reset limits", () => {
+  const HOUR = 3_600_000
+  const DAY = 24 * HOUR
+
+  it("let five requests an hour through for a client", () => {
+    const allowed = Array.from({ length: 7 }, (_, i) =>
+      resetLimiter.attempt("203.0.113.20", i)
+    )
+    expect(allowed).toEqual([true, true, true, true, true, false, false])
+    expect(resetLimiter.attempt("203.0.113.20", HOUR - 1)).toBe(false)
+    expect(resetLimiter.attempt("203.0.113.20", HOUR + 5)).toBe(true)
+    expect(resetLimiter.attempt("203.0.113.21", 0)).toBe(true)
+  })
+
+  it("refuse a fourth request for one address in an hour, whatever its case", () => {
+    const at = 10 * DAY
+    expect(allowMailTo("nobody@example.com", at)).toBe(true)
+    expect(allowMailTo("Nobody@Example.com", at + 1)).toBe(true)
+    expect(allowMailTo("NOBODY@EXAMPLE.COM", at + 2)).toBe(true)
+    expect(allowMailTo("nobody@example.com", at + 3)).toBe(false)
+    expect(allowMailTo("nobody@example.com", at + HOUR)).toBe(true)
+  })
+
+  it("share their counts with confirmation mail", () => {
+    const at = 11 * DAY
+    for (let i = 0; i < 3; i++) {
+      expect(allowMailTo("a@example.com", at)).toBe(true)
+    }
+    expect(allowMail("A@example.com", 1, at)).toBe(false)
+    for (const reader of [2, 3, 4]) {
+      expect(allowMail("b@example.com", reader, at)).toBe(true)
+    }
+    expect(allowMailTo("B@example.com", at)).toBe(false)
+  })
+
+  it("refuse the sixty-first request in an hour, for confirmation mail as well", () => {
+    const at = 12 * DAY
+    for (let i = 0; i < 60; i++) {
+      expect(allowMailTo(`r${i}@example.com`, at + i), String(i)).toBe(true)
+    }
+    expect(allowMailTo("late@example.com", at + 60)).toBe(false)
+    expect(allowMail("late@example.com", 900, at + 60)).toBe(false)
+    expect(allowMailTo("late@example.com", at + HOUR)).toBe(true)
+  })
+
+  it("count a refused request against nothing", () => {
+    const at = 13 * DAY
+    for (let i = 0; i < 3; i++) allowMailTo("full@example.com", at)
+    for (let i = 0; i < 70; i++) {
+      expect(allowMailTo("full@example.com", at)).toBe(false)
+    }
+    // The site's count stands at three, so fifty-seven more go through.
+    for (let i = 0; i < 57; i++) {
+      expect(allowMailTo(`s${i}@example.com`, at), String(i)).toBe(true)
+    }
+    expect(allowMailTo("s57@example.com", at)).toBe(false)
+  })
+
+  it("refuse a fourth message for one reader in an hour", () => {
+    const at = 14 * DAY
+    const allowed = [0, 1, 2, 3].map(() => allowMailFor(70, at))
+    expect(allowed).toEqual([true, true, true, false])
+    expect(allowMailFor(71, at)).toBe(true)
+    expect(allowMail("x@example.com", 70, at)).toBe(false)
+    expect(allowMailFor(70, at + HOUR)).toBe(true)
   })
 })

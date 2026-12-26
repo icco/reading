@@ -78,6 +78,31 @@ export function allowMail(
   return true
 }
 
+// Requests for a reset link from one client address in an hour. Every request
+// counts and none is forgiven.
+export const resetLimiter = new FailureLimiter(5, HOUR_MS)
+
+// Counts a reset request against the address typed and the whole site, as a
+// message would, before anyone knows whether the address has an account.
+// Past either limit it is refused and counts against neither.
+export function allowMailTo(address: string, now = Date.now()): boolean {
+  const key = address.toLowerCase()
+  if (
+    mailToAddress.isBlocked(key, now) ||
+    mailFromSite.isBlocked("site", now)
+  ) {
+    return false
+  }
+  mailToAddress.recordFailure(key, now)
+  mailFromSite.recordFailure("site", now)
+  return true
+}
+
+// Counts a message against its reader alone.
+export function allowMailFor(readerId: number, now = Date.now()): boolean {
+  return mailForReader.attempt(String(readerId), now)
+}
+
 const MAX_ADDRESS_LENGTH = 100
 
 // A client can put anything at the front of X-Forwarded-For. The entry the

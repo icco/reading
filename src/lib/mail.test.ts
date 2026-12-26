@@ -3,8 +3,11 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   confirmationMessage,
   confirmPath,
+  errorCodes,
   type MailSettings,
   mailSettings,
+  resetMessage,
+  resetPath,
   sendMail,
   transportOptions,
 } from "./mail"
@@ -119,6 +122,62 @@ describe("the confirmation message", () => {
   })
 })
 
+describe("the reset message", () => {
+  it("names the reader and carries the link", () => {
+    expect(resetPath("to k")).toBe("/reset?token=to%20k")
+    expect(resetMessage("Ada", "tok")).toEqual({
+      subject: "Reset your password for Reading Log",
+      text: [
+        "Hello Ada,",
+        "",
+        "Choose a new password for your Reading Log account by opening this link:",
+        "",
+        "https://reading.natwelch.com/reset?token=tok",
+        "",
+        "The link works for one hour. If you did not ask for this, ignore this message and your password stays as it is.",
+        "",
+      ].join("\n"),
+    })
+  })
+})
+
+describe("the codes of a mail error", () => {
+  it("are all that is kept of it", () => {
+    const refused = Object.assign(
+      new Error("550 5.1.1 <ada@example.com>: Recipient address rejected"),
+      {
+        code: "EENVELOPE",
+        responseCode: 550,
+        command: "RCPT TO",
+        response: "550 5.1.1 <ada@example.com>",
+        rejected: ["ada@example.com"],
+      }
+    )
+    expect(errorCodes(refused)).toBe(
+      "code=EENVELOPE responseCode=550 command=RCPT TO"
+    )
+    expect(errorCodes(new Error("ada@example.com"))).toBe("unknown")
+    expect(errorCodes("ada@example.com")).toBe("unknown")
+  })
+
+  it("are taken from what caused it when it has none of its own", () => {
+    // A failed query is wrapped in an error whose message holds its values.
+    const down = Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    })
+    const wrapped = new Error("Failed query: select\nparams: ada@example.com", {
+      cause: down,
+    })
+    expect(errorCodes(wrapped)).toBe("code=ECONNREFUSED")
+    expect(
+      errorCodes(new Error("outer", { cause: new Error("ada@example.com") }))
+    ).toBe("unknown")
+    expect(errorCodes(new Error("outer", { cause: "ada@example.com" }))).toBe(
+      "unknown"
+    )
+  })
+})
+
 describe("sending", () => {
   it("delivers a message whole", async () => {
     sink = await startSink()
@@ -173,6 +232,22 @@ describe("sending", () => {
       text: "t",
     })
     expect((await sink.next("ada@example.com")).subject).toBe("s")
+  })
+})
+
+describe("a slow sink", () => {
+  it("holds a message as long as it is told to", async () => {
+    sink = await startSink()
+    const message = { to: "ada@example.com", subject: "Hi", text: "Hello" }
+    sink.delay(400)
+    const started = Date.now()
+    await sendMail(settings(sink.port), message)
+    expect(Date.now() - started).toBeGreaterThanOrEqual(400)
+    sink.delay(0)
+    const again = Date.now()
+    await sendMail(settings(sink.port), message)
+    expect(Date.now() - again).toBeLessThan(400)
+    expect(sink.count()).toBe(2)
   })
 })
 

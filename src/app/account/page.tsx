@@ -124,6 +124,9 @@ export default async function AccountPage() {
         </label>
         <SubmitButton>Change password</SubmitButton>
       </ActionForm>
+      <p className="mt-4 text-sm">
+        <Link href="/login/forgot">Forgot your password?</Link>
+      </p>
       <h2 className="mt-10 text-xl">Delete account</h2>
       <p className="mt-4">
         This removes you and your whole reading log: every entry, reading and
