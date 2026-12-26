@@ -36,6 +36,25 @@ describe("values of a suggestion", () => {
     })
   })
 
+  it("stay within what the form saves, but never cut identifiers", () => {
+    const long = candidate({
+      id: "crossref:x",
+      source: "crossref",
+      kind: "paper",
+      title: "t".repeat(600),
+      creators: "a".repeat(600),
+      venue: "v".repeat(250),
+      fandom: "f".repeat(250),
+      doi: `10.1/${"d".repeat(300)}`,
+    })
+    const values = valuesOfCandidate(long, "2026-12-26")
+    expect(values.title).toHaveLength(500)
+    expect(values.creators).toHaveLength(500)
+    expect(values.venue).toHaveLength(200)
+    expect(values.fandom).toHaveLength(200)
+    expect(values.doi).toBe(long.doi)
+  })
+
   it("keep the bare DOI and venue of a paper", () => {
     const paper = candidate({
       id: "crossref:10.1/x",

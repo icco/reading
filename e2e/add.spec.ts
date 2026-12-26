@@ -137,6 +137,40 @@ test("a query with no match says so and still offers None of these", async ({
   ).toBeVisible()
 })
 
+test("No matches waits for the fanfic search to finish", async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(/\/add\/lookup\?.*fanfic=1/, async (route) => {
+    await held
+    await route.fulfill({ json: { suggestions: [] } })
+  })
+  await box(page).fill("nothing held back")
+  await expect(page.getByRole("status")).toHaveText("Searching")
+  await page.waitForTimeout(1500)
+  await expect(page.getByRole("status")).toHaveText("Searching")
+  release()
+  await expect(page.getByRole("status")).toHaveText("No matches")
+})
+
+test("a fanfic search over the limit says so", async ({ page }) => {
+  await page.route(/\/add\/lookup\?.*fanfic=1/, (route) =>
+    route.fulfill({
+      status: 429,
+      json: { error: "Too many lookups, try again in a few minutes." },
+    })
+  )
+  await box(page).fill("over the fanfic limit")
+  await expect(page.getByRole("status")).toHaveText(
+    "Too many lookups, try again in a few minutes."
+  )
+})
+
+test("the form takes focus when it opens", async ({ page }) => {
+  await box(page).fill("Focus Me")
+  await page.getByRole("button", { name: "Fill it in yourself" }).click()
+  await expect(page.getByLabel("Title")).toBeFocused()
+})
+
 test("arrow keys wrap and Escape closes the list but keeps the text", async ({
   page,
 }) => {
