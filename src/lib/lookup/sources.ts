@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { candidate, type Candidate, type Source } from "./types"
+import { type Candidate, candidate, type Env, type Source } from "./types"
 
 const LIMIT = 5
 const TIMEOUT_MS = 3000
@@ -179,7 +179,7 @@ function endpoint(base: string, path: string): URL {
   return new URL(`${base.replace(/\/$/, "")}${path}`)
 }
 
-export function catalogSources(env: NodeJS.ProcessEnv = process.env): Source[] {
+export function catalogSources(env: Env = process.env): Source[] {
   const sources = [
     jsonSource(
       "openlibrary",

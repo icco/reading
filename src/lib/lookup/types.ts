@@ -1,5 +1,7 @@
 import type { Kind } from "../kinds"
 
+export type Env = Record<string, string | undefined>
+
 export type SourceName = "openlibrary" | "crossref" | "openalex" | "web"
 
 export interface Candidate {
