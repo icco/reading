@@ -9,6 +9,7 @@ Use Node 26, pnpm, and a Postgres database. `@icco/react-common` comes from GitH
 ```sh
 nvm use
 export NODE_AUTH_TOKEN="$(gh auth token)"
+printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
 pnpm install --frozen-lockfile
 export DATABASE_URL=postgres://postgres@127.0.0.1:5432/reading
 pnpm dev
