@@ -1,7 +1,7 @@
 {
   "name": "reading",
   "version": "1.0.0",
-  "description": "A reading log for Nat and Mel: books, papers and fanfic, by year.",
+  "description": "A reading log anyone can keep: books, papers and fanfic, by year.",
   "private": true,
   "type": "module",
   "license": "MIT",
