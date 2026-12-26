@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { type Candidate, candidate, type Env } from "./types"
 
-export const LOOKUP_MODEL = "gemini-3.5-flash-lite"
+export const LOOKUP_MODEL = "gemini-3.1-flash-lite"
 
 export interface Gemini {
   findFanfic(query: string, signal: AbortSignal): Promise<Candidate[]>

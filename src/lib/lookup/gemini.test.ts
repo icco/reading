@@ -123,7 +123,7 @@ describe("geminiFromEnv", () => {
       )
       expect(fics?.map((fic) => fic.id)).toEqual(["web:9"])
       expect(urls[0]).toMatch(
-        /^http:\/\/127\.0\.0\.1:1\/v1beta\/models\/[^/]+:generateContent/
+        /^http:\/\/127\.0\.0\.1:1\/v1beta\/models\/gemini-3\.1-flash-lite:generateContent/
       )
     } finally {
       vi.unstubAllGlobals()
