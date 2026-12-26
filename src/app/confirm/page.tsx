@@ -40,8 +40,7 @@ export default async function ConfirmPage({
     <>
       <h1>Confirm your email</h1>
       <p className="mt-4">
-        This confirms the address for {link.name}&apos;s reading log and signs
-        you in.
+        This confirms the address for {link.name}&apos;s reading log.
       </p>
       <ActionForm
         action={confirm}

@@ -18,7 +18,7 @@ Next.js App Router, React, strict TypeScript, Tailwind CSS, and daisyUI.
 - A reader's log is private unless they made it public. Load a log through `getReaderPage` and a work through `getVisibleWork`: both return null when the viewer may not see it, and the page must answer 404 exactly as for a missing one.
 - Notes are private to their author, also on a public log. Read them only through `listNotes`, which returns the viewer's own, and never render one for anyone else.
 - A work, its readings and its notes belong to one reader. The library functions take the reader's id and enforce it, and the database refuses a reading on another reader's work.
-- `readers.email` holds only an address the reader confirmed, and a session counts only for a reader who has one. An address becomes a reader's only through `confirmEmail`, and a link is sent only through `sendConfirmation`.
+- `readers.email` holds only an address the reader confirmed, and a session counts only for a reader who has one. An address becomes a reader's only through `confirmEmail`, and a link is sent only through `sendConfirmation`. The link signs in only a reader who owns no works. Every other session starts from the password, so a mistyped address never opens a log to a stranger.
 - A reader's address is private to them. Show it only on their own Account page, and keep it out of errors, titles and logs.
 - New names follow `src/lib/names.ts`. Names from before the rule keep working, so check the rule only when creating a reader, never when looking one up.
 - Do not add a root `loading.tsx`: its Suspense boundary makes `notFound()` and `redirect()` answer 200.

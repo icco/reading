@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation"
 
 import type { FormState } from "@/components/ActionForm"
-import { startSession } from "@/lib/auth"
+import { currentReader, startSession } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { confirmEmail } from "@/lib/email-tokens"
 import { readerPath } from "@/lib/readers"
@@ -15,6 +15,8 @@ const ANSWERS = {
 }
 
 // Whoever holds the link holds the mailbox, so this needs no signed-in reader.
+// The link alone opens only an account with nothing in it. A mistyped address
+// sends it to a stranger, who must not get into a log: that takes the password.
 export async function confirm(
   _state: FormState,
   form: FormData
@@ -23,6 +25,11 @@ export async function confirm(
   if (typeof token !== "string") return { error: ANSWERS.invalid }
   const confirmed = await confirmEmail(getDb(), token)
   if (!confirmed.ok) return { error: ANSWERS[confirmed.reason] }
-  await startSession(confirmed.reader.id)
-  redirect(readerPath(confirmed.reader.name))
+  const { reader, hasWorks } = confirmed
+  if (!hasWorks) {
+    await startSession(reader.id)
+    redirect(readerPath(reader.name))
+  }
+  const current = await currentReader()
+  redirect(current?.id === reader.id ? "/account" : "/login?confirmed=1")
 }

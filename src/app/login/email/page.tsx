@@ -30,7 +30,7 @@ export default async function EmailStepPage({
       <h1>Confirm your email to sign in</h1>
       <p className="mt-4 max-w-prose">
         Your account has no confirmed email address. Enter your password and
-        your address, and we will send a link that signs you in.
+        your address, and we will send a link to confirm it.
       </p>
       <ActionForm
         action={sendLink}

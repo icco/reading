@@ -354,6 +354,7 @@ test("the email step checks the password again and the address", async ({
 test("an account from before addresses meets the email step and keeps its log", async ({
   page,
   mail,
+  browser,
 }) => {
   const link = await signUpUnconfirmed(
     page,
@@ -381,11 +382,26 @@ test("an account from before addresses meets the email step and keeps its log", 
   await expect(page.getByRole("main").getByRole("status")).toContainText(
     "Check your email"
   )
-  await page.goto(linkIn((await mail.next("dorothy@example.net")).text))
-  await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/dorothy$/)
-  await expect(page.getByRole("main")).toContainText("Kindred")
+  const fresh = linkIn((await mail.next("dorothy@example.net")).text)
+
+  // Opened where she never signed in. Her log has a work in it, so the link
+  // confirms the address and leaves the signing in to her password.
+  const elsewhere = await browser.newContext()
+  const other = await elsewhere.newPage()
+  await other.goto(fresh)
+  await other.getByRole("button", { name: "Confirm my email" }).click()
+  await expect(other).toHaveURL(/\/login\?confirmed=1$/)
+  await expect(other.getByRole("main").getByRole("status")).toHaveText(
+    "Your email is confirmed. Sign in to open your log."
+  )
+  await expect(nav(other).getByRole("link", { name: "Sign in" })).toBeVisible()
+  expect((await other.request.get("/readers/dorothy")).status()).toBe(404)
   expect(await addressOf("Dorothy")).toBe("dorothy@example.net")
+
+  await fillSignIn(other, "Dorothy", password)
+  await expect(other).toHaveURL(/\/readers\/dorothy$/)
+  await expect(other.getByRole("main")).toContainText("Kindred")
+  await elsewhere.close()
 })
 
 test("the email step is of no use for a reader who has confirmed", async ({
