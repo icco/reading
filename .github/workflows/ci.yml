@@ -26,6 +26,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
@@ -81,6 +82,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
       - run: pnpm install --frozen-lockfile
       - name: Smoke-test the image
         run: pnpm test:smoke
