@@ -60,7 +60,7 @@ export default async function SignUpPage() {
           name="name"
           label="Name"
           autoComplete="username"
-          hint={`${NAME_RULE} It is shown on your log and in its address.`}
+          hint={`${NAME_RULE} Yours is shown on your log and in its address.`}
         />
         <TextField
           id="password"

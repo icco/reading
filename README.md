@@ -58,7 +58,7 @@ Playwright needs a browser once: `pnpm exec playwright install chromium`.
 
 CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
 
-Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up allows five attempts per address in an hour. Both take the address from the last entry of that header and keep their counts in memory, so they reset on restart.
+Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up allows five attempts per address in an hour. Both take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn both into limits on everyone at once.
 
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
