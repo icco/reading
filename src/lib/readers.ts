@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { readers } from "./db/schema"
+import { emailTokens, readers } from "./db/schema"
 
 export interface Reader {
   id: number
@@ -101,10 +101,18 @@ export async function deleteReader(db: Db, readerId: number): Promise<boolean> {
   return deleted.length > 0
 }
 
+// A link waiting to be confirmed goes too: whoever asked for it knew the old
+// password. The link is removed first, the order confirmEmail locks in.
 export async function updatePassword(
   db: Db,
   readerId: number,
   passwordHash: string
 ): Promise<void> {
-  await db.update(readers).set({ passwordHash }).where(eq(readers.id, readerId))
+  await db.transaction(async (tx) => {
+    await tx.delete(emailTokens).where(eq(emailTokens.readerId, readerId))
+    await tx
+      .update(readers)
+      .set({ passwordHash })
+      .where(eq(readers.id, readerId))
+  })
 }

@@ -108,6 +108,9 @@ try {
       }
       return { name: row.name, created: true, confirmed: true }
     }
+    // A link waiting to be confirmed goes too: whoever asked for it knew the
+    // old password. It is removed first, the order the site locks in.
+    await tx`DELETE FROM email_tokens WHERE reader_id = ${existing.id}`
     const [row] = await tx<{ name: string; email: string | null }[]>`
       UPDATE readers
       SET password_hash = ${hash}, email = COALESCE(${email}, email)
@@ -120,9 +123,6 @@ try {
       )
     }
     await tx`DELETE FROM sessions WHERE reader_id = ${existing.id}`
-    if (email !== null) {
-      await tx`DELETE FROM email_tokens WHERE reader_id = ${existing.id}`
-    }
     return { name: row.name, created: false, confirmed: row.email !== null }
   })
   console.log(`${reader.created ? "Created" : "Updated"} ${reader.name}`)

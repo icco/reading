@@ -166,13 +166,13 @@ describe("set-password", () => {
     expect(await db.select().from(emailTokens)).toEqual([])
   })
 
-  it("leaves a pending link alone when no address is given", async () => {
+  it("removes a pending link when no address is given, and keeps the address", async () => {
     const ada = await addReader(db, "Ada")
     await createEmailToken(db, ada.id, "ada@example.net")
     await setPassword(["Ada"], second)
     const [updated] = await db.select().from(readers)
     expect(updated.email).toBe(address)
-    expect(await db.select().from(emailTokens)).toHaveLength(1)
+    expect(await db.select().from(emailTokens)).toEqual([])
   })
 
   it("refuses an address another reader has, for a reader who exists", async () => {
