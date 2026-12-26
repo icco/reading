@@ -41,7 +41,7 @@ It does not ask first, and prints what it removed. In the container the commands
 
 ## Checks
 
-The tests empty the database at `DATABASE_URL`, so point it at a scratch database.
+The tests empty the database at `DATABASE_URL`, so point it at a scratch database. Its role needs `CREATEDB`: the migration test makes a database of its own beside it and drops it afterwards.
 
 | Command            | Purpose                                                       |
 | ------------------ | ------------------------------------------------------------- |

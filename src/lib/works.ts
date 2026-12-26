@@ -46,7 +46,8 @@ export async function listReadings(
     .innerJoin(works, eq(works.id, readings.workId))
     .where(
       and(
-        eq(readings.readerId, readerId),
+        // A reading's reader is its work's owner, and works are indexed by owner.
+        eq(works.readerId, readerId),
         kind === undefined ? undefined : eq(works.kind, kind)
       )
     )

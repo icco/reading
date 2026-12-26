@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import {
   copyFile,
   mkdir,
@@ -17,19 +18,23 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 const baseUrl = process.env.DATABASE_URL
 if (!baseUrl) throw new Error("Tests need DATABASE_URL")
 
-const name = `reading_migration_${process.pid}`
+// A database of its own, because the migrations name the public schema and
+// keep their journal per database. The name is new each run, so this never
+// touches a database that was already there.
+const name = `reading_migration_${randomUUID().replaceAll("-", "")}`
 const scratchUrl = new URL(baseUrl)
 scratchUrl.pathname = `/${name}`
 const current = path.join(process.cwd(), "drizzle")
 
 const admin = postgres(baseUrl, { max: 1, onnotice: () => {} })
 let sql: postgres.Sql
+let created = false
 let first = ""
 
 // The schema as the first release left it, holding rows two readers share.
 beforeAll(async () => {
-  await admin.unsafe(`DROP DATABASE IF EXISTS ${name}`)
   await admin.unsafe(`CREATE DATABASE ${name}`)
+  created = true
   sql = postgres(scratchUrl.href, { max: 1, onnotice: () => {} })
 
   first = await mkdtemp(path.join(tmpdir(), "reading-migration-"))
@@ -72,7 +77,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sql?.end()
-  await admin.unsafe(`DROP DATABASE IF EXISTS ${name}`)
+  if (created) await admin.unsafe(`DROP DATABASE ${name}`)
   await admin.end()
   if (first) await rm(first, { recursive: true })
 })
