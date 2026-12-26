@@ -11,7 +11,7 @@ function comparable(text: string): string {
     .trim()
 }
 
-const NO_MATCH = 4
+const NO_MATCH = 3
 
 function tier(wanted: string, item: Candidate): number {
   const title = comparable(item.title)
@@ -21,7 +21,6 @@ function tier(wanted: string, item: Candidate): number {
   const typed = wanted.split(" ")
   if (typed.every((part) => words.some((word) => word.startsWith(part))))
     return 2
-  if (title && wanted.startsWith(`${title} `)) return 3
   return NO_MATCH
 }
 

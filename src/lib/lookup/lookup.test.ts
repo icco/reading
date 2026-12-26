@@ -52,7 +52,7 @@ describe("suggest", () => {
   })
 
   it("answers a repeated query from the cache, in any case or spacing", async () => {
-    const only = source([book("b1", "Cached")])
+    const only = source([book("b1", "Cached Query")])
     await suggest("cached query", { sources: [only] })
     expect(isCached("CACHED QUERY")).toBe(true)
     const again = await suggest("Cached Query", {
@@ -76,7 +76,7 @@ describe("suggest, duplicate work", () => {
       id: "crossref:10.1/A",
       source: "crossref",
       kind: "paper",
-      title: "Same Paper",
+      title: "Same Paper Dedupe",
       doi: "10.1/A",
     })
     const openalex = {

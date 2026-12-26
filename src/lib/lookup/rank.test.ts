@@ -48,6 +48,12 @@ describe("fallbackOrder with more than a title", () => {
     expect(fallbackOrder("meant to be yours", list)).toEqual([])
   })
 
+  it("leaves out a shorter title that only starts the typed one", () => {
+    const list = [{ ...book("a", "It"), creators: "Stephen King" }]
+    expect(fallbackOrder("it ends with us", list)).toEqual([])
+    expect(fallbackOrder("it stephen king", list)).toHaveLength(1)
+  })
+
   it("matches across accents, punctuation and half-typed words", () => {
     const list = [
       { ...book("a", "Les Misérables"), creators: "Victor Hugo" },
