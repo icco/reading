@@ -326,6 +326,28 @@ test("the page works the same for a signed-in reader, and the Account page links
   await expect(answer(page)).toHaveText(CHANGED)
 })
 
+test("a reset in a browser where another reader is signed in leaves nobody signed in", async ({
+  page,
+  mail,
+}) => {
+  await from(page, "203.0.113.73")
+  await addReader("Lynn", old)
+  await addReader("Annie", old)
+  await page.goto("/login")
+  await fillSignIn(page, "Lynn", old)
+  await expect(page).toHaveURL(/\/readers\/lynn$/)
+
+  await page.goto(await resetLink(page, mail, "annie@example.com"))
+  await expect(page.getByRole("main")).toContainText("Annie's reading log")
+  await choose(page, fresh)
+  await expect(page).toHaveURL(/\/login\?reset=1$/)
+  await expect(answer(page)).toHaveText(CHANGED)
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
+  // Lynn's password is as it was.
+  await fillSignIn(page, "Lynn", old)
+  await expect(page).toHaveURL(/\/readers\/lynn$/)
+})
+
 test("a reader locked out by wrong guesses signs in at once after a reset", async ({
   page,
   mail,
