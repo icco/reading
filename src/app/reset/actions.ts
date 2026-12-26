@@ -4,6 +4,7 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
 import type { FormState } from "@/components/ActionForm"
+import { endSession } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { hashPassword } from "@/lib/password"
 import { findPasswordToken, resetPassword } from "@/lib/password-tokens"
@@ -13,7 +14,8 @@ import { parseNewPassword } from "@/lib/validation"
 const DEAD = "This link no longer works. Ask for a new one."
 
 // Whoever holds the link holds the mailbox, so this needs no signed-in reader.
-// It signs nobody in: a session takes the new password.
+// It signs nobody in: a session takes the new password. A session this
+// browser had ends too, also another reader's, so the sign-in page is next.
 export async function choosePassword(
   _state: FormState,
   form: FormData
@@ -34,5 +36,6 @@ export async function choosePassword(
   // Wrong guesses are the usual road here, so this client's count of them goes.
   const address = clientAddress((await headers()).get("x-forwarded-for"))
   loginLimiter.reset(`${address}|${reader.name.toLowerCase()}`)
+  await endSession()
   redirect("/login?reset=1")
 }
