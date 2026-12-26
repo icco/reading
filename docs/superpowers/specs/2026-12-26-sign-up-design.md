@@ -4,7 +4,7 @@
 
 Let anyone create an account on reading.natwelch.com and keep their own reading log there. The site stops being one shared list for Nat and Mel and becomes a place where each reader has their own page.
 
-This replaces parts of the [2026-12-25 design](2026-12-25-reading-log-design.md): the shared home page list, works shared between readers, notes shown to every signed-in reader, and "no sign-up" as a non-goal. Everything else in that design stands.
+This design supersedes the [2026-12-25 design](2026-12-25-reading-log-design.md) wherever the two differ, including the shared public list, shared works and editing permissions, notes shown to every signed-in reader, operator-only account creation, and the sign-up and reader-count non-goals. Requirements that do not conflict with this design still stand.
 
 ## Goals
 
@@ -80,14 +80,14 @@ Account page adds two things:
 - A private reader's page and works answer 404 to everyone but that reader, signed in or not. A public reader's page and works are readable by anyone.
 - Notes are read from the database only for their author.
 - Reader pages and work pages are marked `noindex`, links on works carry `rel="nofollow ugc noopener noreferrer"`, and neither appears in the sitemap.
-- Sign-up is limited to five accounts per address per hour, counted in memory like the sign-in limit.
+- Sign-up is limited to five attempts per address per hour, using a separate in-memory limiter with a one-hour window. Count each attempt that passes the cheap field checks before checking name availability or hashing the password, whether or not it creates an account. Do not reset the count on success.
 
 ## Existing data
 
 The migration must keep what is already there.
 
 - Every existing reader becomes public, because their readings were public until now. New readers start private.
-- A work that several readers have read becomes one work per reader. The reader with the earliest reading keeps the work and its address; each other reader gets a copy with a new address. Each reader keeps their own readings and notes.
+- A work that several readers have read becomes one work per reader. The reader whose reading was logged first (earliest `created_at`, then lowest reading id) keeps the work and its address; each other reader gets a copy with a new address. Each reader keeps their own readings and notes.
 - An existing name that does not fit the new name rule keeps working, including its page address.
 - Old addresses with `?reader=` are not redirected. The site has been up for a day and the home page ignores those parameters.
 
