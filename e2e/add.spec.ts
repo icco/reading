@@ -42,6 +42,22 @@ test("a title is enough to log a work as finished today", async ({ page }) => {
   await expect(main).toContainText(day)
 })
 
+test("a long title is logged whole and not looked up", async ({ page }) => {
+  const asked: string[] = []
+  page.on("request", (request) => {
+    if (request.url().includes("/add/lookup")) asked.push(request.url())
+  })
+  const title = "long ".repeat(80).trim()
+  await box(page).focus()
+  await page.keyboard.insertText(title)
+  await page.waitForTimeout(600)
+  await box(page).press("Enter")
+  await expect(
+    page.getByRole("heading", { level: 1, name: title, exact: true })
+  ).toBeVisible()
+  expect(asked).toEqual([])
+})
+
 test("Enter logs the typed title when no suggestion is highlighted", async ({
   page,
 }) => {

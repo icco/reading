@@ -64,7 +64,7 @@ export function QuickAdd({
   const [active, setActive] = useState<string | null>(null)
   const [found, setFound] = useState<Found | null>(null)
   const query = normalized(text)
-  const searching = query.length >= 3
+  const searching = query.length >= 3 && query.length <= 300
 
   useEffect(() => {
     if (!searching) return
@@ -129,7 +129,7 @@ export function QuickAdd({
             activeIndex >= 0 ? optionId(activeIndex) : undefined
           }
           autoComplete="off"
-          maxLength={300}
+          maxLength={500}
           placeholder="A title"
           value={text}
           onChange={(event) => {
