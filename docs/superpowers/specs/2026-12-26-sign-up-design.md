@@ -80,7 +80,7 @@ Account page adds two things:
 - A private reader's page and works answer 404 to everyone but that reader, signed in or not. A public reader's page and works are readable by anyone.
 - Notes are read from the database only for their author.
 - Reader pages and work pages are marked `noindex`, links on works carry `rel="nofollow ugc noopener noreferrer"`, and neither appears in the sitemap.
-- Sign-up is limited to five accounts per address per hour, counted in memory like the sign-in limit.
+- Sign-up is limited to five attempts per address per hour, using a separate in-memory limiter with a one-hour window. Count each attempt that passes the cheap field checks before checking name availability or hashing the password, whether or not it creates an account. Do not reset the count on success.
 
 ## Existing data
 
