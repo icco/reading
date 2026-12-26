@@ -1,0 +1,56 @@
+{
+  "numFound": 607,
+  "docs": [
+    {
+      "author_name": [
+        "Ursula K. Le Guin"
+      ],
+      "cover_i": 6979680,
+      "first_publish_year": 1974,
+      "isbn": [
+        "345303919X",
+        "3937897208",
+        "9780060503970",
+        "8445070258",
+        "9787550281929",
+        "006050398X"
+      ],
+      "key": "/works/OL59863W",
+      "title": "The Dispossessed"
+    },
+    {
+      "author_name": [
+        "Ursula K. Le Guin"
+      ],
+      "cover_i": 26458,
+      "first_publish_year": 1971,
+      "isbn": [
+        "1473205999",
+        "9780786114719",
+        "9780060512743",
+        "9780586038413",
+        "0586038418",
+        "9753427913"
+      ],
+      "key": "/works/OL59858W",
+      "title": "The Lathe of Heaven"
+    },
+    {
+      "author_name": [
+        "Laura Restrepo"
+      ],
+      "cover_i": 4916206,
+      "first_publish_year": 2001,
+      "isbn": [
+        "8420410853",
+        "9788433968395",
+        "1417701714",
+        "8433968394",
+        "9789584201607",
+        "9584201603"
+      ],
+      "key": "/works/OL97957W",
+      "title": "La multitud errante"
+    }
+  ]
+}

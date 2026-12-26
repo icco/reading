@@ -1,0 +1,88 @@
+{
+  "results": [
+    {
+      "id": "https://openalex.org/W2626778328",
+      "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+      "display_name": "Attention Is All You Need",
+      "publication_year": 2017,
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Ashish Vaswani"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Noam Shazeer"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Niki Jitendra Parmar"
+          }
+        }
+      ],
+      "primary_location": {
+        "source": {
+          "display_name": "neural information processing systems"
+        }
+      }
+    },
+    {
+      "id": "https://openalex.org/W3163652268",
+      "doi": "https://doi.org/10.1109/icassp39728.2021.9413901",
+      "display_name": "Attention Is All You Need In Speech Separation",
+      "publication_year": 2021,
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Cem Subakan"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Mirco Ravanelli"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Samuele Cornell"
+          }
+        }
+      ],
+      "primary_location": {
+        "source": {
+          "display_name": "IEEE International Conference on Acoustics Speech and Signal Processing"
+        }
+      }
+    },
+    {
+      "id": "https://openalex.org/W2997150500",
+      "doi": "https://doi.org/10.1609/aaai.v34i07.6693",
+      "display_name": "Channel Attention Is All You Need for Video Frame Interpolation",
+      "publication_year": 2020,
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Myungsub Choi"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Heewon Kim"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Bohyung Han"
+          }
+        }
+      ],
+      "primary_location": {
+        "source": {
+          "display_name": "Proceedings of the AAAI Conference on Artificial Intelligence"
+        }
+      }
+    }
+  ]
+}
