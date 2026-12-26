@@ -61,7 +61,9 @@ export async function findPasswordToken(
 // The one way a link changes a password. Only the request that removed the
 // link's row goes on, so a link pressed twice at once is used once. Whatever
 // was started with the old password or sent before goes too: the sessions and
-// a pending address link.
+// a pending address link. That address link is locked before anything else,
+// the order confirmEmail and updatePassword lock in, so a reset that meets
+// either of them waits for it and neither stops the other.
 export async function resetPassword(
   db: Db,
   token: string,
@@ -69,15 +71,25 @@ export async function resetPassword(
   now = new Date()
 ): Promise<Reader | null> {
   if (!usable(token)) return null
+  const live = and(
+    eq(passwordTokens.tokenHash, digest(token)),
+    gt(passwordTokens.expiresAt, now)
+  )
   return db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ readerId: passwordTokens.readerId })
+      .from(passwordTokens)
+      .where(live)
+    if (!found) return null
+    await tx
+      .select({ id: emailTokens.id })
+      .from(emailTokens)
+      .where(eq(emailTokens.readerId, found.readerId))
+      .orderBy(emailTokens.id)
+      .for("update")
     const [link] = await tx
       .delete(passwordTokens)
-      .where(
-        and(
-          eq(passwordTokens.tokenHash, digest(token)),
-          gt(passwordTokens.expiresAt, now)
-        )
-      )
+      .where(live)
       .returning({ readerId: passwordTokens.readerId })
     if (!link) return null
     const [reader] = await tx
