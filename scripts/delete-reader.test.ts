@@ -6,12 +6,11 @@ import { notes, readers, readings, sessions, works } from "../src/lib/db/schema"
 import { addReader, resetDb, testDb } from "../src/lib/db/testing"
 import { addNote } from "../src/lib/notes"
 import { createSession } from "../src/lib/sessions"
-import { addReading, addWorkWithReading, getWork } from "../src/lib/works"
+import { addWorkWithReading } from "../src/lib/works"
 
 const db = testDb()
 const none = { startedOn: null, finishedOn: null }
 const book = {
-  kind: "book" as const,
   title: "The Dispossessed",
   creators: "Ursula K. Le Guin",
   url: null,
@@ -50,15 +49,14 @@ function deleteReader(
   })
 }
 
-// A reader with one work, the given number of readings of it, a note and a session.
-async function withLog(name: string, readingCount: number) {
+// A reader with the given number of entries, a note on the first and a session.
+async function withLog(name: string, entryCount: number) {
   const reader = await addReader(db, name)
-  const { workId } = await addWorkWithReading(db, reader.id, book, none)
-  for (let i = 1; i < readingCount; i++) {
-    await addReading(db, reader.id, workId, none)
+  const { readingId } = await addWorkWithReading(db, reader.id, book, none)
+  for (let i = 1; i < entryCount; i++) {
+    await addWorkWithReading(db, reader.id, book, none)
   }
-  const [reading] = (await getWork(db, workId))!.readings
-  await addNote(db, reader.id, reading.id, `a note by ${name}`)
+  await addNote(db, reader.id, readingId, `a note by ${name}`)
   await createSession(db, reader.id)
   return reader
 }
@@ -80,7 +78,7 @@ describe("delete-reader", () => {
     const result = await deleteReader(["ada"])
     expect(result).toEqual({
       code: 0,
-      stdout: "Deleted Ada: 1 work, 2 readings, 1 note\n",
+      stdout: "Deleted Ada: 2 works, 2 readings, 1 note\n",
       stderr: "",
     })
     expect(await left()).toEqual({

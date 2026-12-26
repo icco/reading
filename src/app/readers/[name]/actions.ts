@@ -23,76 +23,40 @@ export async function addWork(
   if (!work.ok) return { error: work.error, values: workValues(form) }
   const dates = parseDates(form)
   if (!dates.ok) return { error: dates.error, values: workValues(form) }
-  const { workId } = await works.addWorkWithReading(
-    getDb(),
-    reader.id,
-    work.value,
-    dates.value
-  )
+  await works.addWorkWithReading(getDb(), reader.id, work.value, dates.value)
   revalidatePath("/", "layout")
-  redirect(`/works/${workId}`)
+  redirect(readerPath(reader.name))
 }
 
-export async function updateWork(
-  workId: number,
+export async function updateEntry(
   _state: WorkFormState,
   form: FormData
 ): Promise<WorkFormState> {
   const reader = await requireReader()
   const work = parseWork(form)
   if (!work.ok) return { error: work.error, values: workValues(form) }
-  const id = parseId(String(workId))
-  const saved =
-    id === null
-      ? null
-      : await works.editOwnWork(getDb(), reader.id, id, work.value)
-  if (saved === null) return { error: GONE, values: workValues(form) }
-  revalidatePath("/", "layout")
-  redirect(`/works/${saved}`)
-}
-
-export async function addReading(
-  _state: FormState,
-  form: FormData
-): Promise<FormState> {
-  const reader = await requireReader()
   const dates = parseDates(form)
-  if (!dates.ok) return { error: dates.error }
+  if (!dates.ok) return { error: dates.error, values: workValues(form) }
   const workId = parseId(form.get("workId"))
-  const readingId =
-    workId === null
-      ? null
-      : await works.addReading(getDb(), reader.id, workId, dates.value)
-  if (readingId === null) return { error: GONE }
-  revalidatePath("/", "layout")
-  return {}
-}
-
-export async function updateReading(
-  _state: FormState,
-  form: FormData
-): Promise<FormState> {
-  const reader = await requireReader()
-  const dates = parseDates(form)
-  if (!dates.ok) return { error: dates.error }
-  const readingId = parseId(form.get("readingId"))
   const updated =
-    readingId !== null &&
-    (await works.updateReading(getDb(), reader.id, readingId, dates.value))
-  if (!updated) return { error: "That reading is not yours to change." }
+    workId !== null &&
+    (await works.updateEntry(
+      getDb(),
+      reader.id,
+      workId,
+      work.value,
+      dates.value
+    ))
+  if (!updated) return { error: GONE, values: workValues(form) }
   revalidatePath("/", "layout")
-  return {}
+  return { message: "Saved." }
 }
 
-export async function deleteReading(form: FormData): Promise<void> {
+export async function deleteEntry(form: FormData): Promise<void> {
   const reader = await requireReader()
-  const readingId = parseId(form.get("readingId"))
-  const deleted =
-    readingId === null
-      ? null
-      : await works.deleteReading(getDb(), reader.id, readingId)
+  const workId = parseId(form.get("workId"))
+  if (workId !== null) await works.deleteEntry(getDb(), reader.id, workId)
   revalidatePath("/", "layout")
-  if (!deleted || deleted.workDeleted) redirect(readerPath(reader.name))
 }
 
 export async function addNote(
@@ -107,7 +71,7 @@ export async function addNote(
     readingId === null
       ? null
       : await notes.addNote(getDb(), reader.id, readingId, body.value)
-  if (noteId === null) return { error: "That reading is not yours to add to." }
+  if (noteId === null) return { error: GONE }
   revalidatePath("/", "layout")
   return {}
 }

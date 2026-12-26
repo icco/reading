@@ -35,11 +35,11 @@ It needs `DATABASE_URL`, does not ask first, and prints what it removed. In the 
 
 ## Using it
 
-- Your log is at `/readers/<name>`. It lists finished readings under their year, and unfinished ones under "Reading now". Filter by kind.
-- A log starts private: its page and its works answer 404 to everyone but you. Make it public, or private again, on the Account page.
-- To add a work, type its title on the Add page and pick a suggestion, or fill in the form yourself. Books come from Open Library, papers from Crossref (and OpenAlex with a key), and AO3 fanfic from a Gemini web search.
-- Sign in to add a work, log another reading of it, and write notes in Markdown on your readings. Nobody else sees your notes, also when your log is public.
-- Your works are yours alone to change. Adding a work that matches one of yours logs a reading of it, and an edit that makes one match another of yours merges the two. Deleting the last reading of a work removes the work.
+- Your log is at `/readers/<name>`. It lists finished readings under their year, and unfinished ones under "Reading now".
+- A log starts private: its page answers 404 to everyone but you. Make it public, or private again, on the Account page.
+- To add a work, type its title on the Add page and press Enter. It is logged as finished today, and only the title is required. Picking a suggested book or paper opens the form filled in. Books come from Open Library, and papers from Crossref (and OpenAlex with a key).
+- Click an entry in the log to see its details. On your own log you can also edit it, delete it, and write notes in Markdown. Nobody else sees your notes, also when your log is public.
+- Each time you add something it is a new entry, also when the title is already in your log.
 
 ## Checks
 
@@ -77,12 +77,10 @@ The site sends at most three messages to one address an hour, three for one read
 
 The Add page looks works up as a reader types. Each reader gets 120 uncached lookups in ten minutes, and results stay in memory for ten minutes.
 
-| Setting                  | Purpose                                                    |
-| ------------------------ | ---------------------------------------------------------- |
-| `GEMINI_API_KEY`         | Turns on fanfic suggestions, found by a Gemini web search  |
-| `GOOGLE_GEMINI_BASE_URL` | A Gemini gateway such as LiteLLM, instead of Google's API  |
-| `LOOKUP_CONTACT`         | An address Crossref may write to about the site's requests |
-| `OPENALEX_API_KEY`       | Adds OpenAlex to the paper search                          |
+| Setting            | Purpose                                                    |
+| ------------------ | ---------------------------------------------------------- |
+| `LOOKUP_CONTACT`   | An address Crossref may write to about the site's requests |
+| `OPENALEX_API_KEY` | Adds OpenAlex to the paper search                          |
 
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"

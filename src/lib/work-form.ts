@@ -1,8 +1,7 @@
 import type { Candidate } from "./lookup/types"
-import type { WorkInput } from "./validation"
+import type { LogEntry } from "./works"
 
 export const WORK_FIELDS = [
-  "kind",
   "title",
   "creators",
   "url",
@@ -19,6 +18,7 @@ export type WorkValues = Record<(typeof WORK_FIELDS)[number], string>
 
 export interface WorkFormState {
   error?: string
+  message?: string
   values?: WorkValues
 }
 
@@ -29,7 +29,6 @@ export type WorkFormAction = (
 
 export function emptyWork(): WorkValues {
   return {
-    kind: "book",
     title: "",
     creators: "",
     url: "",
@@ -52,10 +51,10 @@ export function workValues(form: FormData): WorkValues {
   return values
 }
 
-export function valuesOfWork(work: WorkInput): WorkValues {
+export function valuesOfEntry(
+  work: Omit<LogEntry, "workId" | "readingId">
+): WorkValues {
   return {
-    ...emptyWork(),
-    kind: work.kind,
     title: work.title,
     creators: work.creators,
     url: work.url ?? "",
@@ -64,6 +63,8 @@ export function valuesOfWork(work: WorkInput): WorkValues {
     doi: work.doi ?? "",
     fandom: work.fandom ?? "",
     wordCount: work.wordCount === null ? "" : String(work.wordCount),
+    startedOn: work.startedOn ?? "",
+    finishedOn: work.finishedOn ?? "",
   }
 }
 
@@ -72,16 +73,13 @@ export function valuesOfCandidate(
   finishedOn: string
 ): WorkValues {
   return {
-    kind: candidate.kind,
+    ...emptyWork(),
     title: candidate.title.slice(0, 500),
     creators: candidate.creators.slice(0, 500),
     url: candidate.url ?? "",
     isbn: candidate.isbn ?? "",
     venue: (candidate.venue ?? "").slice(0, 200),
     doi: candidate.doi ?? "",
-    fandom: (candidate.fandom ?? "").slice(0, 200),
-    wordCount: candidate.wordCount === null ? "" : String(candidate.wordCount),
-    startedOn: "",
     finishedOn,
   }
 }

@@ -1,12 +1,10 @@
 import { z } from "zod"
 
 import { EMAIL_RULE, parseEmailAddress } from "./email-address"
-import type { Kind } from "./kinds"
 import { isValidName, NAME_RULE } from "./names"
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password"
 
 export interface WorkInput {
-  kind: Kind
   title: string
   creators: string
   url: string | null
@@ -61,7 +59,7 @@ function short(label: string) {
     .transform(emptyToNull)
 }
 
-const common = {
+const workSchema = z.object({
   title: z
     .string()
     .min(1, "Give it a title.")
@@ -75,33 +73,18 @@ const common = {
       "Links must start with http:// or https://."
     )
     .transform(emptyToNull),
-}
-
-const workSchema = z.discriminatedUnion(
-  "kind",
-  [
-    z.object({ kind: z.literal("book"), ...common, isbn: short("ISBN") }),
-    z.object({
-      kind: z.literal("paper"),
-      ...common,
-      venue: short("venue"),
-      doi: short("DOI"),
-    }),
-    z.object({
-      kind: z.literal("fanfic"),
-      ...common,
-      fandom: short("fandom"),
-      wordCount: z
-        .string()
-        .refine(
-          (value) => value === "" || wordCountOf(value) !== null,
-          "Word count must be a whole number up to 100,000,000."
-        )
-        .transform((value) => (value === "" ? null : wordCountOf(value))),
-    }),
-  ],
-  "Choose book, paper or fanfic."
-)
+  isbn: short("ISBN"),
+  venue: short("venue"),
+  doi: short("DOI"),
+  fandom: short("fandom"),
+  wordCount: z
+    .string()
+    .refine(
+      (value) => value === "" || wordCountOf(value) !== null,
+      "Word count must be a whole number up to 100,000,000."
+    )
+    .transform((value) => (value === "" ? null : wordCountOf(value))),
+})
 
 const day = z
   .string()
@@ -152,10 +135,9 @@ export function parseId(value: unknown): number | null {
 }
 
 export function parseWork(form: FormData): Parsed<WorkInput> {
-  const parsed = result(
+  return result(
     workSchema.safeParse(
       fields(form, [
-        "kind",
         "title",
         "creators",
         "url",
@@ -167,18 +149,6 @@ export function parseWork(form: FormData): Parsed<WorkInput> {
       ])
     )
   )
-  if (!parsed.ok) return parsed
-  return {
-    ok: true,
-    value: {
-      isbn: null,
-      venue: null,
-      doi: null,
-      fandom: null,
-      wordCount: null,
-      ...parsed.value,
-    },
-  }
 }
 
 export function parseDates(form: FormData): Parsed<ReadingDates> {

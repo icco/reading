@@ -21,7 +21,7 @@ export function WorkFacts({ work }: { work: WorkInput }) {
     return null
   }
   return (
-    <dl className="mt-4 flex flex-col gap-1 text-sm">
+    <dl className="flex flex-col gap-1">
       {url && (
         <Fact term="Link">
           <a href={url} rel={UNTRUSTED}>

@@ -16,15 +16,12 @@ describe("parseOpenLibrary", () => {
     expect(book).toEqual({
       id: "openlibrary:/works/OL59863W",
       source: "openlibrary",
-      kind: "book",
       title: "The Dispossessed",
       creators: "Ursula K. Le Guin",
       url: "https://openlibrary.org/works/OL59863W",
       isbn: "9780060503970",
       venue: null,
       doi: null,
-      fandom: null,
-      wordCount: null,
       year: 1974,
       cover: "https://covers.openlibrary.org/b/id/6979680-M.jpg",
     })
@@ -46,8 +43,6 @@ describe("parseOpenLibrary", () => {
       isbn: null,
       year: null,
       cover: null,
-      wordCount: null,
-      fandom: null,
     })
   })
 
@@ -70,15 +65,12 @@ describe("parseCrossref", () => {
     expect(paper).toEqual({
       id: "crossref:10.1007/978-3-031-84300-6_13",
       source: "crossref",
-      kind: "paper",
       title: "Is Attention All You Need?",
       creators: "Patrick Mineault",
       url: null,
       isbn: null,
       venue: "From Human Attention to Computational Attention",
       doi: "10.1007/978-3-031-84300-6_13",
-      fandom: null,
-      wordCount: null,
       year: 2025,
       cover: null,
     })
@@ -124,7 +116,7 @@ describe("parseCrossref", () => {
     expect(paper.title).not.toMatch(/<[a-z]/i)
   })
 
-  it("marks a book record as a book with its ISBN", () => {
+  it("keeps the ISBN and DOI of a book record", () => {
     const [book] = parseCrossref({
       message: {
         items: [
@@ -140,19 +132,10 @@ describe("parseCrossref", () => {
       },
     })
     expect(book).toMatchObject({
-      kind: "book",
       isbn: "9781350101272",
-      url: "https://doi.org/10.5040/1",
+      doi: "10.5040/1",
+      url: null,
     })
-    const kinds = parseCrossref({
-      message: {
-        items: [
-          { DOI: "10.5040/2", type: "monograph", title: ["Another"] },
-          { DOI: "10.5040/3", type: "book-chapter", title: ["A Chapter"] },
-        ],
-      },
-    }).map((item) => item.kind)
-    expect(kinds).toEqual(["book", "paper"])
   })
 
   it("skips items with an empty title", () => {
@@ -167,13 +150,10 @@ describe("parseOpenAlex", () => {
     const [paper] = parseOpenAlex(openalex)
     expect(paper).toMatchObject({
       source: "openalex",
-      kind: "paper",
       title: "Attention Is All You Need",
       doi: "10.48550/arxiv.1706.03762",
       venue: "neural information processing systems",
       year: 2017,
-      wordCount: null,
-      fandom: null,
     })
     expect(paper.id).toMatch(/^openalex:/)
   })
@@ -202,29 +182,6 @@ describe("parseOpenAlex", () => {
       ],
     })
     expect(paper.doi).toBe("10.1/100%")
-  })
-
-  it("marks an OpenAlex book as a book", () => {
-    const [book] = parseOpenAlex({
-      results: [
-        { id: "https://openalex.org/W4", display_name: "B", type: "book" },
-      ],
-    })
-    expect(book.kind).toBe("book")
-  })
-
-  it("links an OpenAlex book by its DOI", () => {
-    const [book] = parseOpenAlex({
-      results: [
-        {
-          id: "https://openalex.org/W5",
-          display_name: "B",
-          type: "book",
-          doi: "https://doi.org/10.1/b",
-        },
-      ],
-    })
-    expect(book.url).toBe("https://doi.org/10.1/b")
   })
 
   it("keeps a work without a DOI or venue", () => {

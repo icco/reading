@@ -1,6 +1,5 @@
 import { z } from "zod"
 
-import { doiUrl } from "../format"
 import { type Candidate, candidate, type Env, type Source } from "./types"
 
 const LIMIT = 5
@@ -16,15 +15,6 @@ function cleanText(value: string): string {
   }
   return text.replace(/\s+/g, " ").trim()
 }
-
-const CROSSREF_BOOKS = new Set([
-  "book",
-  "monograph",
-  "edited-book",
-  "reference-book",
-  "book-set",
-  "book-series",
-])
 
 function bareDoi(address: string): string {
   const doi = address.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
@@ -66,7 +56,6 @@ export function parseOpenLibrary(body: unknown): Candidate[] {
       candidate({
         id: `openlibrary:${doc.key}`,
         source: "openlibrary",
-        kind: "book",
         title,
         creators: (doc.author_name ?? []).join(", "),
         url: `https://openlibrary.org${doc.key}`,
@@ -83,7 +72,6 @@ export function parseOpenLibrary(body: unknown): Candidate[] {
 
 const crossrefItem = z.object({
   DOI: z.string(),
-  type: z.string().optional(),
   ISBN: z.array(z.string()).optional(),
   title: z.array(z.string()).optional(),
   author: z
@@ -118,15 +106,11 @@ export function parseCrossref(body: unknown): Candidate[] {
       .filter(Boolean)
       .join(", ")
     const venue = cleanText(item["container-title"]?.[0] ?? "")
-    const book = CROSSREF_BOOKS.has(item.type ?? "")
     return [
       candidate({
         id: `crossref:${item.DOI}`,
         source: "crossref",
-        kind: book ? "book" : "paper",
         isbn: item.ISBN ? pickIsbn(item.ISBN) : null,
-        // The book form has no DOI field, so a book keeps its DOI as its link.
-        url: book ? doiUrl(item.DOI) : null,
         title,
         creators,
         venue: venue || null,
@@ -139,7 +123,6 @@ export function parseCrossref(body: unknown): Candidate[] {
 
 const openAlexWork = z.object({
   id: z.string(),
-  type: z.string().nullable().optional(),
   display_name: z.string().nullable().optional(),
   doi: z.string().nullable().optional(),
   publication_year: z.number().int().nullable().optional(),
@@ -171,9 +154,6 @@ export function parseOpenAlex(body: unknown): Candidate[] {
       candidate({
         id: `openalex:${work.id.replace(/^https:\/\/openalex\.org\//, "")}`,
         source: "openalex",
-        kind: work.type === "book" ? "book" : "paper",
-        url:
-          work.type === "book" && work.doi ? doiUrl(bareDoi(work.doi)) : null,
         title,
         creators: (work.authorships ?? [])
           .map((authorship) => authorship.author.display_name ?? "")
@@ -241,7 +221,7 @@ export function catalogSources(env: Env = process.env): Source[] {
         url.searchParams.set("rows", String(LIMIT))
         url.searchParams.set(
           "select",
-          "DOI,type,ISBN,title,author,container-title,issued"
+          "DOI,ISBN,title,author,container-title,issued"
         )
         if (env.LOOKUP_CONTACT)
           url.searchParams.set("mailto", env.LOOKUP_CONTACT)
@@ -264,7 +244,7 @@ export function catalogSources(env: Env = process.env): Source[] {
           url.searchParams.set("per-page", String(LIMIT))
           url.searchParams.set(
             "select",
-            "id,type,doi,display_name,publication_year,authorships,primary_location"
+            "id,doi,display_name,publication_year,authorships,primary_location"
           )
           url.searchParams.set("api_key", key)
           return url

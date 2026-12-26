@@ -23,7 +23,7 @@ import {
   updatePassword,
 } from "./readers"
 import { createSession, readerForToken } from "./sessions"
-import { addWorkWithReading, getWork } from "./works"
+import { addWorkWithReading, listReadings } from "./works"
 
 const db = testDb()
 
@@ -211,7 +211,6 @@ describe("a reader's visibility", () => {
 
 describe("deleting a reader", () => {
   const book = {
-    kind: "book" as const,
     title: "The Dispossessed",
     creators: "Ursula K. Le Guin",
     url: null,
@@ -225,11 +224,10 @@ describe("deleting a reader", () => {
 
   async function withLog(name: string) {
     const reader = await addReader(db, name)
-    const { workId } = await addWorkWithReading(db, reader.id, book, none)
-    const [reading] = (await getWork(db, workId))!.readings
-    await addNote(db, reader.id, reading.id, `a note by ${name}`)
+    const { readingId } = await addWorkWithReading(db, reader.id, book, none)
+    await addNote(db, reader.id, readingId, `a note by ${name}`)
     const { token } = await createSession(db, reader.id)
-    return { ...reader, workId, token }
+    return { ...reader, token }
   }
 
   it("removes their works, readings, notes and sessions with them", async () => {
@@ -237,7 +235,7 @@ describe("deleting a reader", () => {
     const grace = await withLog("Grace")
     expect(await deleteReader(db, ada.id)).toBe(true)
     expect(await findReaderByName(db, "Ada")).toBeNull()
-    expect(await getWork(db, ada.workId)).toBeNull()
+    expect(await listReadings(db, ada.id)).toEqual([])
     expect(await readerForToken(db, ada.token)).toBeNull()
     expect(await db.select().from(works)).toHaveLength(1)
     expect(await db.select().from(readings)).toHaveLength(1)

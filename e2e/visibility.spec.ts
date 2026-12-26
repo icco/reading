@@ -2,8 +2,10 @@ import { expect, type Locator, type Page, test } from "@playwright/test"
 
 import {
   addWork,
+  entries,
   makePublic,
   openAddForm,
+  openEntry,
   resetDatabase,
   signIn,
   signOut,
@@ -11,9 +13,6 @@ import {
 } from "./helpers"
 
 // Ada keeps her log private. Grace's is public.
-let adasWork = ""
-let gracesWork = ""
-
 async function addNote(page: Page, body: string) {
   await page.getByText("Add a note", { exact: true }).click()
   await page.getByLabel("New note").fill(body)
@@ -27,11 +26,12 @@ test.beforeAll(async ({ browser }) => {
   await makePublic("Grace")
   const page = await browser.newPage()
   await signIn(page, "Ada")
-  adasWork = await addWork(page, {
+  await addWork(page, {
     title: "Piranesi",
     author: "Susanna Clarke",
     finished: "2026-02-01",
   })
+  await openEntry(page, "Piranesi")
   await addNote(page, "The House is vast.")
   await signOut(page)
   await signIn(page, "Grace")
@@ -41,8 +41,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByLabel("Link").fill("https://example.com/kindred")
   await page.getByLabel("Finished").fill("2024-03-02")
   await page.getByRole("button", { name: "Add to the log" }).click()
-  await expect(page).toHaveURL(/\/works\/\d+$/)
-  gracesWork = new URL(page.url()).pathname
+  await openEntry(page, "Kindred")
   await addNote(page, "Dana deserved better.")
   await page.close()
 })
@@ -62,9 +61,7 @@ async function expectHidden(page: Page) {
   for (const path of [
     "/readers/ada",
     "/readers/ADA",
-    "/readers/Ada?kind=book",
-    adasWork,
-    `${adasWork}/edit`,
+    "/readers/Ada?from=home",
   ]) {
     const response = await page.request.get(path, { maxRedirects: 0 })
     expect(response.status(), path).toBe(404)
@@ -74,15 +71,11 @@ async function expectHidden(page: Page) {
   }
 }
 
-test("a private log and its works are not there for a visitor", async ({
-  page,
-}) => {
+test("a private log is not there for a visitor", async ({ page }) => {
   await expectHidden(page)
 })
 
-test("a private log and its works are not there for another reader", async ({
-  page,
-}) => {
+test("a private log is not there for another reader", async ({ page }) => {
   await signIn(page, "Grace")
   await expectHidden(page)
 })
@@ -95,15 +88,10 @@ test("a private log is all there for its reader", async ({ page }) => {
       page.getByRole("heading", { level: 1, name: "Ada's reading log" })
     ).toBeVisible()
     await expect(page.getByRole("main")).toContainText("Only you can see this.")
-    await expect(page.getByRole("link", { name: "Piranesi" })).toHaveAttribute(
-      "href",
-      adasWork
-    )
+    await openEntry(page, "Piranesi")
+    await expect(page.getByRole("article")).toContainText("The House is vast.")
+    await expect(page.getByLabel("Title")).toHaveValue("Piranesi")
   }
-  await page.goto(adasWork)
-  await expect(page.getByRole("article")).toContainText("The House is vast.")
-  await page.getByRole("link", { name: "Edit details" }).click()
-  await expect(page.getByLabel("Title")).toHaveValue("Piranesi")
 })
 
 test("a public log shows a visitor the readings and nothing to change", async ({
@@ -115,32 +103,27 @@ test("a public log shows a visitor the readings and nothing to change", async ({
     page.getByRole("heading", { level: 1, name: "Grace's reading log" })
   ).toBeVisible()
   await expect(main).not.toContainText("Only you can see this.")
-  await main.getByRole("link", { name: "Kindred" }).click()
-  await expect(page).toHaveURL(new RegExp(`${gracesWork}$`))
+  await openEntry(page, "Kindred")
   await expect(main).toContainText("Finished Mar 2, 2024")
   await expect(main.getByRole("article")).toHaveCount(0)
   await expect(main).not.toContainText("Dana deserved better.")
   await expect(main.getByRole("button")).toHaveCount(0)
   await expect(main.locator("form, input, textarea")).toHaveCount(0)
-  await expect(main.getByRole("link", { name: "Edit details" })).toHaveCount(0)
   // Neither her notes nor her address are in what a visitor is sent.
-  for (const path of [gracesWork, "/readers/grace"]) {
-    const html = await (await page.request.get(path)).text()
-    expect(html, path).not.toContain("Dana deserved better.")
-    expect(html, path).not.toContain("grace@example.com")
-  }
+  const html = await (await page.request.get("/readers/grace")).text()
+  expect(html).not.toContain("Dana deserved better.")
+  expect(html).not.toContain("grace@example.com")
 })
 
 test("public pages stay out of search and pass no ranking to their links", async ({
   page,
 }) => {
-  for (const path of ["/readers/grace", gracesWork]) {
-    await page.goto(path)
-    await expect(page.locator("meta[name='robots']")).toHaveAttribute(
-      "content",
-      "noindex"
-    )
-  }
+  await page.goto("/readers/grace")
+  await expect(page.locator("meta[name='robots']")).toHaveAttribute(
+    "content",
+    "noindex"
+  )
+  await openEntry(page, "Kindred")
   await expect(
     page.getByRole("main").getByRole("link", { name: "example.com" })
   ).toHaveAttribute("rel", "nofollow ugc noopener noreferrer")
@@ -150,17 +133,16 @@ test("public pages stay out of search and pass no ranking to their links", async
   ])
 })
 
-test("a reader cannot open the edit page of another reader's work", async ({
+test("another reader sees a public log without its notes or any way to change it", async ({
   page,
 }) => {
   await signIn(page, "Ada")
-  await page.goto(gracesWork)
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Kindred" })
-  ).toBeVisible()
-  const response = await page.goto(`${gracesWork}/edit`)
-  expect(response?.status()).toBe(404)
-  await expect(page.getByLabel("Title")).toHaveCount(0)
+  await page.goto("/readers/grace")
+  await openEntry(page, "Kindred")
+  const main = page.getByRole("main")
+  await expect(main.locator("form, input, textarea")).toHaveCount(0)
+  const html = await (await page.request.get("/readers/grace")).text()
+  expect(html).not.toContain("Dana deserved better.")
 })
 
 test("a name no reader can have is simply not found", async ({ request }) => {
@@ -204,18 +186,12 @@ test("forms aimed at another reader's rows change nothing", async ({
   )
   const before = await everything()
   await signIn(page, "Ada")
-  await page.goto(adasWork)
+  await page.goto("/readers/ada")
+  await openEntry(page, "Piranesi")
   const formWith = (button: string) =>
     page
       .locator("form")
       .filter({ has: page.getByRole("button", { name: button }) })
-
-  const log = formWith("Log my reading")
-  await aim(log, "workId", theirs.work)
-  await log.getByRole("button").click()
-  await expect(log.getByRole("alert")).toHaveText(
-    "That entry no longer exists."
-  )
 
   await page.getByText("Add a note", { exact: true }).click()
   const add = formWith("Save note")
@@ -223,16 +199,18 @@ test("forms aimed at another reader's rows change nothing", async ({
   await add.getByLabel("New note").fill("mine now")
   await add.getByRole("button").click()
   await expect(add.getByRole("alert")).toHaveText(
-    "That reading is not yours to add to."
+    "That entry no longer exists."
   )
 
-  await page.getByText("Edit dates", { exact: true }).click()
-  const dates = formWith("Save dates")
-  await aim(dates, "readingId", theirs.reading)
-  await dates.getByLabel("Finished").fill("2020-01-01")
-  await dates.getByRole("button").click()
-  await expect(dates.getByRole("alert")).toHaveText(
-    "That reading is not yours to change."
+  await page.getByText("Edit", { exact: true }).click()
+  const details = page
+    .locator("form")
+    .filter({ has: page.locator("[name=title]") })
+  await aim(details, "workId", theirs.work)
+  await details.getByLabel("Title").fill("defaced")
+  await details.getByRole("button").click()
+  await expect(details.getByRole("alert")).toHaveText(
+    "That entry no longer exists."
   )
 
   await page.getByText("Edit note", { exact: true }).click()
@@ -250,14 +228,17 @@ test("forms aimed at another reader's rows change nothing", async ({
   await expect(page.getByRole("article")).toContainText("The House is vast.")
 
   await page.getByText("Delete", { exact: true }).click()
-  const remove = formWith("Delete reading")
-  await aim(remove, "readingId", theirs.reading)
+  const remove = formWith("Delete entry")
+  await aim(remove, "workId", theirs.work)
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === "POST"
+  )
   await remove.getByRole("button").click()
-  await expect(page).toHaveURL(/\/readers\/ada$/)
+  await answered
 
   expect(await everything()).toBe(before)
-  await page.goto(gracesWork)
-  await expect(page.getByRole("main")).toContainText("Finished Mar 2, 2024")
+  await page.goto("/readers/grace")
+  await expect(entries(page)).toContainText(["Kindred"])
 })
 
 test("a name from before the name rule still has its page", async ({
@@ -268,8 +249,8 @@ test("a name from before the name rule still has its page", async ({
       INSERT INTO readers (name, password_hash, is_public)
       VALUES ('Ada Lovelace', 'unset', true) RETURNING id`
     const [work] = await sql`
-      INSERT INTO works (reader_id, kind, title)
-      VALUES (${reader.id}, 'book', 'Frankenstein') RETURNING id`
+      INSERT INTO works (reader_id, title)
+      VALUES (${reader.id}, 'Frankenstein') RETURNING id`
     await sql`
       INSERT INTO readings (work_id, reader_id, finished_on)
       VALUES (${work.id}, ${reader.id}, '2026-01-01')`
@@ -282,11 +263,5 @@ test("a name from before the name rule still has its page", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Ada Lovelace's reading log" })
   ).toBeVisible()
-  await page.getByRole("link", { name: "Frankenstein" }).click()
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Ada Lovelace's reading log" })
-    .click()
-  await expect(page).toHaveURL(/\/readers\/ada%20lovelace$/)
-  await expect(page.getByRole("link", { name: "Frankenstein" })).toBeVisible()
+  await expect(entries(page)).toContainText(["Frankenstein"])
 })

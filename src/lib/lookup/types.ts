@@ -1,21 +1,16 @@
-import type { Kind } from "../kinds"
-
 export type Env = Record<string, string | undefined>
 
-export type SourceName = "openlibrary" | "crossref" | "openalex" | "web"
+export type SourceName = "openlibrary" | "crossref" | "openalex"
 
 export interface Candidate {
   id: string
   source: SourceName
-  kind: Kind
   title: string
   creators: string
   url: string | null
   isbn: string | null
   venue: string | null
   doi: string | null
-  fandom: string | null
-  wordCount: number | null
   year: number | null
   cover: string | null
 }
@@ -27,8 +22,7 @@ export type Source = (
 ) => Promise<Candidate[] | null>
 
 export function candidate(
-  fields: Pick<Candidate, "id" | "source" | "kind" | "title"> &
-    Partial<Candidate>
+  fields: Pick<Candidate, "id" | "source" | "title"> & Partial<Candidate>
 ): Candidate {
   return {
     creators: "",
@@ -36,8 +30,6 @@ export function candidate(
     isbn: null,
     venue: null,
     doi: null,
-    fandom: null,
-    wordCount: null,
     year: null,
     cover: null,
     ...fields,

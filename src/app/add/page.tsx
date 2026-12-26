@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { AddWork } from "@/components/AddWork"
 import { requireReader } from "@/lib/auth"
 
-import { addWork } from "../works/actions"
+import { addWork } from "../readers/[name]/actions"
 
 export const metadata: Metadata = {
   title: "Add",

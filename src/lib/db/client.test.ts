@@ -14,7 +14,7 @@ afterAll(() => db.$client.end())
 async function addWorkWithNote(readerId: number) {
   const [work] = await db
     .insert(works)
-    .values({ kind: "book", title: "The Dispossessed", readerId })
+    .values({ title: "The Dispossessed", readerId })
     .returning()
   const [reading] = await db
     .insert(readings)
@@ -85,6 +85,14 @@ describe("schema", () => {
     const work = await addWorkWithNote(ada.id)
     await expect(
       db.insert(readings).values({ workId: work.id, readerId: grace.id })
+    ).rejects.toThrow()
+  })
+
+  it("refuses a second reading on a work", async () => {
+    const ada = await addReader(db, "Ada")
+    const work = await addWorkWithNote(ada.id)
+    await expect(
+      db.insert(readings).values({ workId: work.id, readerId: ada.id })
     ).rejects.toThrow()
   })
 

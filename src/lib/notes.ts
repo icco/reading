@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { notes, readings } from "./db/schema"
+import { notes, readings, works } from "./db/schema"
 import type { Reader } from "./readers"
 
 export interface Note {
@@ -19,23 +19,23 @@ function ownReadings(db: Db, readerId: number) {
 }
 
 // Notes are private: every read goes through here and returns only the notes
-// the viewer wrote, whoever owns the work and whether or not its log is public.
-export async function listNotes(
-  db: Db,
-  viewer: Reader,
-  workId: number
-): Promise<Note[]> {
-  return db
-    .select({
-      id: notes.id,
-      readingId: notes.readingId,
-      body: notes.body,
-      createdAt: notes.createdAt,
-    })
-    .from(notes)
-    .innerJoin(readings, eq(readings.id, notes.readingId))
-    .where(and(eq(readings.workId, workId), eq(readings.readerId, viewer.id)))
-    .orderBy(asc(notes.createdAt), asc(notes.id))
+// the viewer wrote, whether or not their log is public.
+export async function listNotes(db: Db, viewer: Reader): Promise<Note[]> {
+  return (
+    db
+      .select({
+        id: notes.id,
+        readingId: notes.readingId,
+        body: notes.body,
+        createdAt: notes.createdAt,
+      })
+      .from(notes)
+      .innerJoin(readings, eq(readings.id, notes.readingId))
+      .innerJoin(works, eq(works.id, readings.workId))
+      // A reading's reader is its work's owner, and works are indexed by owner.
+      .where(eq(works.readerId, viewer.id))
+      .orderBy(asc(notes.createdAt), asc(notes.id))
+  )
 }
 
 export async function addNote(

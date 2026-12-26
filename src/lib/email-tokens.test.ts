@@ -29,7 +29,6 @@ function addKindred(readerId: number) {
     db,
     readerId,
     {
-      kind: "book",
       title: "Kindred",
       creators: "",
       url: null,

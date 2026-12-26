@@ -10,8 +10,8 @@ import {
   type WorkValues,
 } from "@/lib/work-form"
 
+import { QuickAdd } from "./QuickAdd"
 import { WorkForm } from "./WorkForm"
-import { WorkSearch } from "./WorkSearch"
 
 export function AddWork({ action }: { action: WorkFormAction }) {
   const [initial, setInitial] = useState<WorkValues | null>(null)
@@ -27,17 +27,17 @@ export function AddWork({ action }: { action: WorkFormAction }) {
           action={action}
           initial={initial}
           submitLabel="Add to the log"
-          withDates
         />
       </div>
     )
   }
   return (
-    <WorkSearch
+    <QuickAdd
+      action={action}
       onPick={(candidate) =>
         setInitial(valuesOfCandidate(candidate, localDay(new Date())))
       }
-      onManual={(title) => setInitial({ ...emptyWork(), title })}
+      onDetails={(title) => setInitial({ ...emptyWork(), title })}
     />
   )
 }

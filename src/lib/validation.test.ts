@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import { EMAIL_RULE } from "./email-address"
-import { parseKind } from "./kinds"
 import { NAME_RULE } from "./names"
 import {
   parseDates,
@@ -20,21 +19,11 @@ function form(fields: Record<string, string>): FormData {
   return data
 }
 
-const book = { kind: "book", title: "The Dispossessed" }
+const book = { title: "The Dispossessed" }
 
 function work(fields: Record<string, string>) {
   return parseWork(form({ ...book, ...fields }))
 }
-
-describe("parseKind", () => {
-  it.each(["book", "paper", "fanfic"])("accepts %s", (kind) => {
-    expect(parseKind(kind)).toBe(kind)
-  })
-
-  it.each(["zine", "", "Book", undefined, null, 3])("rejects %j", (kind) => {
-    expect(parseKind(kind)).toBeNull()
-  })
-})
 
 describe("parseId", () => {
   it.each([
@@ -68,7 +57,6 @@ describe("parseWork", () => {
     ).toEqual({
       ok: true,
       value: {
-        kind: "book",
         title: "The Dispossessed",
         creators: "Ursula K. Le Guin",
         url: null,
@@ -81,47 +69,23 @@ describe("parseWork", () => {
     })
   })
 
-  it("keeps only the fields of the work's kind", () => {
-    const all = {
-      isbn: "9780061054884",
-      venue: "NeurIPS",
-      doi: "10.5555/3295222",
-      fandom: "Earthsea",
-      wordCount: "12000",
-    }
-    expect(work({ kind: "book", ...all })).toMatchObject({
-      value: {
+  it("keeps every detail together", () => {
+    expect(
+      work({
         isbn: "9780061054884",
-        venue: null,
-        doi: null,
-        fandom: null,
-        wordCount: null,
-      },
-    })
-    expect(work({ kind: "paper", ...all })).toMatchObject({
-      value: {
-        isbn: null,
         venue: "NeurIPS",
         doi: "10.5555/3295222",
-        fandom: null,
-        wordCount: null,
-      },
-    })
-    expect(work({ kind: "fanfic", ...all })).toMatchObject({
+        fandom: "Earthsea",
+        wordCount: "12000",
+      })
+    ).toMatchObject({
       value: {
-        isbn: null,
-        venue: null,
-        doi: null,
+        isbn: "9780061054884",
+        venue: "NeurIPS",
+        doi: "10.5555/3295222",
         fandom: "Earthsea",
         wordCount: 12000,
       },
-    })
-  })
-
-  it("needs a known kind", () => {
-    expect(work({ kind: "zine" })).toEqual({
-      ok: false,
-      error: "Choose book, paper or fanfic.",
     })
   })
 
@@ -130,7 +94,7 @@ describe("parseWork", () => {
       ok: false,
       error: "Give it a title.",
     })
-    expect(parseWork(form({ kind: "book" }))).toMatchObject({ ok: false })
+    expect(parseWork(form({}))).toMatchObject({ ok: false })
   })
 
   it("limits the title to 500 characters", () => {
@@ -149,9 +113,9 @@ describe("parseWork", () => {
   it("limits the short fields to 200 characters", () => {
     expect(work({ isbn: "1".repeat(200) }).ok).toBe(true)
     expect(work({ isbn: "1".repeat(201) })).toMatchObject({ ok: false })
-    expect(work({ kind: "paper", venue: "v".repeat(201) }).ok).toBe(false)
-    expect(work({ kind: "paper", doi: "d".repeat(201) }).ok).toBe(false)
-    expect(work({ kind: "fanfic", fandom: "f".repeat(201) }).ok).toBe(false)
+    expect(work({ venue: "v".repeat(201) }).ok).toBe(false)
+    expect(work({ doi: "d".repeat(201) }).ok).toBe(false)
+    expect(work({ fandom: "f".repeat(201) }).ok).toBe(false)
   })
 
   it.each(["https://example.com/a?b=c#d", "http://example.com"])(
@@ -188,7 +152,7 @@ describe("parseWork", () => {
     ["12,000", 12000],
     ["100000000", 100000000],
   ])("reads the word count %j", (wordCount, expected) => {
-    expect(work({ kind: "fanfic", wordCount })).toMatchObject({
+    expect(work({ wordCount })).toMatchObject({
       value: { wordCount: expected },
     })
   })
@@ -196,7 +160,7 @@ describe("parseWork", () => {
   it.each(["100000001", "-1", "1.5", "lots", "1e3"])(
     "rejects the word count %j",
     (wordCount) => {
-      expect(work({ kind: "fanfic", wordCount })).toEqual({
+      expect(work({ wordCount })).toEqual({
         ok: false,
         error: "Word count must be a whole number up to 100,000,000.",
       })
