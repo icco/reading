@@ -88,12 +88,6 @@ jobs:
         run: pnpm test:smoke
         env:
           SMOKE_BASE_URL: http://localhost:8080
-      - name: Run the operator commands in the image
-        shell: bash
-        run: |
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d reading_test -c "INSERT INTO readers (name, password_hash) VALUES ('Ada', 'unset')" | grep -Fx 'INSERT 0 1'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/readers/ada)" = 404
-          docker exec reading node delete-reader.mjs ada | grep -Fx 'Deleted Ada: 0 entries'
       - name: Show the image's log
         if: always()
         run: docker logs reading

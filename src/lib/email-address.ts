@@ -1,5 +1,3 @@
-// No imports: the operator commands load this file too.
-
 export const MAX_EMAIL_LENGTH = 254
 
 export const EMAIL_RULE = "Enter an email address, such as ada@example.com."

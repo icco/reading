@@ -25,14 +25,6 @@ A reader who forgot their password follows "Forgot your password?" on the sign-i
 
 Readers change their own password and email address, and delete their own account, on the Account page. A new address takes effect once the link sent to it is confirmed.
 
-An operator removes a reader with everything they own from a checkout:
-
-```sh
-node scripts/delete-reader.ts Ada
-```
-
-It needs `DATABASE_URL`, does not ask first, and prints what it removed. In the container the command is `node delete-reader.mjs Ada`, for example `docker exec <container> node delete-reader.mjs Ada`.
-
 ## Using it
 
 - Your log is at `/readers/<name>`. It lists finished readings under their year, and unfinished ones under "Reading now".
@@ -49,7 +41,7 @@ The tests empty the database at `DATABASE_URL`, so point it at a scratch databas
 | ------------------ | ------------------------------------------------------------- |
 | `pnpm check`       | ESLint, type checking and formatting                          |
 | `pnpm test`        | Vitest against Postgres                                       |
-| `pnpm build`       | Production build and the two bundled operator commands        |
+| `pnpm build`       | Production build                                              |
 | `pnpm test:smoke`  | Starts the production server and checks routes and headers    |
 | `pnpm test:e2e`    | Playwright against the production build, after `pnpm build`   |
 | `pnpm db:generate` | Writes a migration to `drizzle/` after a change to the schema |
