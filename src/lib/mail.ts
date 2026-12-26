@@ -75,6 +75,24 @@ export async function sendMail(
   }
 }
 
+// A mail error names the address in its message and in the server's reply,
+// so only its codes are logged, never the error itself.
+export function errorCodes(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown"
+  const { code, originalCode, responseCode, command } = error as Error & {
+    code?: unknown
+    originalCode?: unknown
+    responseCode?: unknown
+    command?: unknown
+  }
+  const parts = Object.entries({ code, originalCode, responseCode, command })
+    .filter(
+      ([, value]) => typeof value === "string" || typeof value === "number"
+    )
+    .map(([key, value]) => `${key}=${value}`)
+  return parts.join(" ") || "unknown"
+}
+
 export function confirmPath(token: string): string {
   return `/confirm?token=${encodeURIComponent(token)}`
 }
@@ -94,6 +112,29 @@ export function confirmationMessage(
       `${site.url}${confirmPath(token)}`,
       "",
       "The link works for 24 hours. If you did not ask for this, ignore this message and nothing will happen.",
+      "",
+    ].join("\n"),
+  }
+}
+
+export function resetPath(token: string): string {
+  return `/reset?token=${encodeURIComponent(token)}`
+}
+
+export function resetMessage(
+  name: string,
+  token: string
+): { subject: string; text: string } {
+  return {
+    subject: `Reset your password for ${site.name}`,
+    text: [
+      `Hello ${name},`,
+      "",
+      `Choose a new password for your ${site.name} account by opening this link:`,
+      "",
+      `${site.url}${resetPath(token)}`,
+      "",
+      "The link works for one hour. If you did not ask for this, ignore this message and your password stays as it is.",
       "",
     ].join("\n"),
   }
