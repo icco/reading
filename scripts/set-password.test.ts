@@ -3,7 +3,8 @@ import { spawn } from "node:child_process"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { readers, sessions } from "../src/lib/db/schema"
-import { resetDb, testDb } from "../src/lib/db/testing"
+import { addReader, makePublic, resetDb, testDb } from "../src/lib/db/testing"
+import { NAME_RULE } from "../src/lib/names"
 import { verifyPassword } from "../src/lib/password"
 
 const db = testDb()
@@ -62,7 +63,31 @@ describe("set-password", () => {
     expect(result).toEqual({ code: 0, stdout: "Created Ada\n", stderr: "" })
     const [ada] = await db.select().from(readers)
     expect(ada.name).toBe("Ada")
+    expect(ada.isPublic).toBe(false)
     expect(await verifyPassword(first, ada.passwordHash)).toBe(true)
+  })
+
+  it.each(["Ada Lovelace", "a", "A".repeat(31), "ada.l", "ada/l"])(
+    "refuses to create a reader named %j",
+    async (name) => {
+      const result = await setPassword([name], first)
+      expect(result).toEqual({ code: 1, stdout: "", stderr: `${NAME_RULE}\n` })
+      expect(await db.select().from(readers)).toEqual([])
+    }
+  )
+
+  it("still replaces the password of a name from before the rule", async () => {
+    const old = await addReader(db, "Ada Lovelace", "unset")
+    await makePublic(db, old.id)
+    const result = await setPassword(["ada lovelace"], second)
+    expect(result).toEqual({
+      code: 0,
+      stdout: "Updated Ada Lovelace\n",
+      stderr: "",
+    })
+    const [reader] = await db.select().from(readers)
+    expect(await verifyPassword(second, reader.passwordHash)).toBe(true)
+    expect(reader.isPublic).toBe(true)
   })
 
   it("replaces the password and ends the reader's sessions", async () => {
@@ -117,12 +142,6 @@ describe("set-password", () => {
     expect(result.code).toBe(1)
     expect(result.stderr).toContain("Usage: set-password <name>")
     expect(await db.select().from(readers)).toEqual([])
-  })
-
-  it("refuses a name longer than fifty characters", async () => {
-    const result = await setPassword(["a".repeat(51)], first)
-    expect(result.code).toBe(1)
-    expect(result.stderr).toContain("50 characters")
   })
 
   it("says so when the database is not configured", async () => {
