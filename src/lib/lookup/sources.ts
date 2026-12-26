@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { doiUrl } from "../format"
 import { type Candidate, candidate, type Env, type Source } from "./types"
 
 const LIMIT = 5
@@ -117,12 +118,15 @@ export function parseCrossref(body: unknown): Candidate[] {
       .filter(Boolean)
       .join(", ")
     const venue = cleanText(item["container-title"]?.[0] ?? "")
+    const book = CROSSREF_BOOKS.has(item.type ?? "")
     return [
       candidate({
         id: `crossref:${item.DOI}`,
         source: "crossref",
-        kind: CROSSREF_BOOKS.has(item.type ?? "") ? "book" : "paper",
+        kind: book ? "book" : "paper",
         isbn: item.ISBN ? pickIsbn(item.ISBN) : null,
+        // The book form has no DOI field, so a book keeps its DOI as its link.
+        url: book ? doiUrl(item.DOI) : null,
         title,
         creators,
         venue: venue || null,
@@ -168,6 +172,8 @@ export function parseOpenAlex(body: unknown): Candidate[] {
         id: `openalex:${work.id.replace(/^https:\/\/openalex\.org\//, "")}`,
         source: "openalex",
         kind: work.type === "book" ? "book" : "paper",
+        url:
+          work.type === "book" && work.doi ? doiUrl(bareDoi(work.doi)) : null,
         title,
         creators: (work.authorships ?? [])
           .map((authorship) => authorship.author.display_name ?? "")

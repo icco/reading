@@ -139,7 +139,11 @@ describe("parseCrossref", () => {
         ],
       },
     })
-    expect(book).toMatchObject({ kind: "book", isbn: "9781350101272" })
+    expect(book).toMatchObject({
+      kind: "book",
+      isbn: "9781350101272",
+      url: "https://doi.org/10.5040/1",
+    })
     const kinds = parseCrossref({
       message: {
         items: [
@@ -207,6 +211,20 @@ describe("parseOpenAlex", () => {
       ],
     })
     expect(book.kind).toBe("book")
+  })
+
+  it("links an OpenAlex book by its DOI", () => {
+    const [book] = parseOpenAlex({
+      results: [
+        {
+          id: "https://openalex.org/W5",
+          display_name: "B",
+          type: "book",
+          doi: "https://doi.org/10.1/b",
+        },
+      ],
+    })
+    expect(book.url).toBe("https://doi.org/10.1/b")
   })
 
   it("keeps a work without a DOI or venue", () => {
