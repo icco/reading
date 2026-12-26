@@ -21,7 +21,9 @@ Open <http://localhost:8080>. The server applies database migrations when it sta
 
 Anyone can sign up at `/signup` with a name, an email address and a password. A name is 2 to 30 letters, digits, hyphens or underscores. The site sends a link to the address, and the reader can sign in once they have opened it and confirmed. A link works once, for 24 hours. Nobody else sees the address.
 
-There is no password reset by email, so a forgotten password is replaced by an operator from a checkout:
+A reader who forgot their password follows "Forgot your password?" on the sign-in page and types their address. The site sends a link to the address on the account, and answers the same whether or not there is one. The link works once, for one hour: it asks for a new password, ends the reader's sessions and signs nobody in.
+
+An operator can also replace a password from a checkout:
 
 ```sh
 node scripts/set-password.ts Ada
@@ -61,9 +63,9 @@ Playwright needs a browser once: `pnpm exec playwright install chromium`.
 
 CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
 
-Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up allows five attempts per address in an hour. Both take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn both into limits on everyone at once.
+Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up and password reset each allow five attempts per address in an hour. All three take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn them into limits on everyone at once.
 
-Confirmation links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without them the site runs with sign-up closed, and a reader who has no confirmed address cannot get a link, so they cannot sign in. Set mail up before upgrading from a version without addresses, or give a reader an address by hand with `set-password <name> <email>`.
+Confirmation and reset links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without them the site runs with sign-up and password reset closed, and a reader who has no confirmed address cannot get a link, so they cannot sign in. Set mail up before upgrading from a version without addresses, or give a reader an address by hand with `set-password <name> <email>`.
 
 | Setting            | Purpose                                                                     |
 | ------------------ | --------------------------------------------------------------------------- |
@@ -74,7 +76,7 @@ Confirmation links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` 
 | `EMAIL_FROM`       | The sender, such as `Reading Log <reading@example.com>`                     |
 | `SMTP_REQUIRE_TLS` | Set to `false` only for a local test server. Otherwise STARTTLS is required |
 
-The site sends at most three messages to one address an hour, three for one reader, and sixty in all. These counts are in memory too.
+The site sends at most three messages to one address an hour, three for one reader, and sixty in all. A request for a reset link counts as a message to the address typed, whether or not it has an account. These counts are in memory too.
 
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
