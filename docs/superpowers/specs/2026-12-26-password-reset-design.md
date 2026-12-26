@@ -59,6 +59,7 @@ When mail is not configured: the Forgot password page says "Password reset is no
 - Resetting the password removes all of the reader's reset links and pending address links and ends all of their sessions, in one transaction with the new password hash.
 - A reset link also stops working when the reader changes their password on the Account page, and when they confirm an address, because the link was mailed to the address before it.
 - The new password follows the rules used everywhere else: 12 characters at least, the site's maximum at most, typed twice.
+- A reset clears the count of failed sign-ins for that reader from the client that made it (my call). A reader who was locked out by wrong guesses, the usual road to this page, can then sign in at once.
 - Limits, in memory like the existing ones: five requests an hour per client address, counted first and whatever address is typed. A message that is sent also counts against the existing mail limits of three an hour to one address, three for one reader and sixty for the site. Past any of them nothing is sent.
 - Links are built from the site's canonical origin in `src/lib/site.ts`, never from the request.
 - The reset page is kept out of search and sends no referrer, as the confirm page does.
