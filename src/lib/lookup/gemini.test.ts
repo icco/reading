@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { geminiFromEnv, parseFanfic, parseRanking } from "./gemini"
+import { geminiFromEnv, parseFanfic } from "./gemini"
 
 const work = (url: string) => ({
   title: "All the Young Dudes",
@@ -84,20 +84,6 @@ describe("parseFanfic", () => {
   })
 })
 
-describe("parseRanking", () => {
-  it("reads the ranking list", () => {
-    expect(
-      parseRanking('{"ranking":[{"id":"a","kind":"book"},{"id":"b"}]}')
-    ).toEqual([{ id: "a", kind: "book" }, { id: "b" }])
-  })
-
-  it("gives nothing for text that is not the expected JSON", () => {
-    expect(parseRanking("sorry")).toEqual([])
-    expect(parseRanking('{"ranking":"a"}')).toEqual([])
-    expect(parseRanking(undefined)).toEqual([])
-  })
-})
-
 describe("geminiFromEnv", () => {
   it("is null without a key", () => {
     expect(geminiFromEnv({})).toBeNull()
@@ -111,7 +97,17 @@ describe("geminiFromEnv", () => {
         urls.push(input instanceof Request ? input.url : String(input))
         return Response.json({
           candidates: [
-            { content: { parts: [{ text: '{"ranking":[{"id":"a"}]}' }] } },
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      works: [work("https://archiveofourown.org/works/9")],
+                    }),
+                  },
+                ],
+              },
+            },
           ],
         })
       })
@@ -121,12 +117,11 @@ describe("geminiFromEnv", () => {
         GEMINI_API_KEY: "k",
         GOOGLE_GEMINI_BASE_URL: "http://127.0.0.1:1",
       })
-      const ranking = await gemini?.rank(
-        "dune",
-        [],
+      const fics = await gemini?.findFanfic(
+        "dudes",
         new AbortController().signal
       )
-      expect(ranking).toEqual([{ id: "a" }])
+      expect(fics?.map((fic) => fic.id)).toEqual(["web:9"])
       expect(urls[0]).toMatch(
         /^http:\/\/127\.0\.0\.1:1\/v1beta\/models\/[^/]+:generateContent/
       )

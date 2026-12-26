@@ -4,7 +4,7 @@
 
 **Goal:** The add page starts with one box that suggests works from online catalogs as the reader types, and picking one opens the work form already filled in.
 
-**Architecture:** `src/lib/lookup/` turns a query into ranked suggestions: catalog sources (Open Library, Crossref, OpenAlex when keyed) run together, Gemini orders them, a plain ordering stands in when Gemini is missing or slow, and Gemini with Google Search finds AO3 fics on a longer pause. A GET Route Handler at `/add/lookup` serves them to a client combobox, because Next.js runs a client's Server Actions one at a time. Picking a suggestion mounts the existing `WorkForm` with values from the suggestion; `addWork` does not change.
+**Architecture:** `src/lib/lookup/` turns a query into suggestions: catalog sources (Open Library, Crossref, OpenAlex when keyed) run together and are ordered by title match, and Gemini with Google Search finds AO3 fics on a longer pause. A GET Route Handler at `/add/lookup` serves them to a client combobox, because Next.js runs a client's Server Actions one at a time. Picking a suggestion mounts the existing `WorkForm` with values from the suggestion; `addWork` does not change.
 
 **Tech Stack:** Next.js 16 App Router, React 19, TypeScript, zod, `@google/genai` (new) through LiteLLM, Vitest, Playwright.
 
@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- Identifiers and numbers (ISBN, DOI, word count, year) come only from a catalog record. Gemini's ranking may set only the order and the kind. A fanfic URL from Gemini is kept only when it matches `^https://archiveofourown\.org/works/\d+$` after dropping a `/chapters/...` tail, query and hash.
+- Identifiers and numbers (ISBN, DOI, word count, year) come only from a catalog record. Gemini only finds fanfic. A fanfic URL from Gemini is kept only when it matches `^https://archiveofourown\.org/works/\d+$` after dropping a `/chapters/...` tail, query and hash.
 - Queries are trimmed with inner whitespace collapsed, then 3 to 300 characters; anything else answers 400.
-- At most 5 suggestions. Each catalog source asks for at most 5 records and has a 3 second timeout. Gemini ranking has a 2 second timeout.
+- At most 5 catalog suggestions plus up to 5 fanfic ones. Each catalog source asks for at most 5 records and has a 3 second timeout. The fanfic search has a 15 second timeout.
 - Per-reader limit: 120 uncached lookups per 10 minutes, `new FailureLimiter(120, 600_000)`, keyed by reader id. A cached answer does not count. Over the limit: status 429, body `{ "error": "Too many lookups, try again in a few minutes." }`.
 - Results are cached in memory for 10 minutes by mode and normalized query (lower case), at most 500 entries. A result in which any source failed is not cached.
 - Model: `gemini-3.5-flash-lite` (the cheapest the gateway routes on 2026-12-26). Confirm it is still the cheapest Gemini model in icco.me `mist/litellm/config.yaml` and that it supports the Google Search tool; if not, pick the cheapest that does, and say which in the PR.
 - Env vars, all server-side: `GEMINI_API_KEY`, `GOOGLE_GEMINI_BASE_URL`, `LOOKUP_CONTACT` (Crossref `mailto`), `OPENALEX_API_KEY` (optional), and `OPEN_LIBRARY_URL`, `CROSSREF_URL`, `OPENALEX_URL` defaulting to `https://openlibrary.org`, `https://api.crossref.org`, `https://api.openalex.org`. No personal address in code.
-- Without `GEMINI_API_KEY` the lookup still works: fallback ordering, no fanfic suggestions.
+- Without `GEMINI_API_KEY` the lookup still works, with no fanfic suggestions.
 - Copy: box label "What did you read?", link "Fill it in yourself", last row "None of these", empty state "No matches".
 - After picking a suggestion, Finished is today in the browser's time zone and Started is empty. "Fill it in yourself" and "None of these" leave both empty and put the typed text in Title.
 - Project rules from `AGENTS.md`: two spaces, double quotes, no semicolons; fictional names in tests (Ada, Grace); no root `loading.tsx`; no comments unless a non-obvious why.
@@ -28,9 +28,13 @@
 
 - A late answer to an older query must never replace a newer one: type "dune", pause, type "dune messiah" while the first request is slow. Test in Task 4 (e2e with a delayed fake response).
 - A catalog record missing fields (no author, no ISBN, no year, Crossref title with `<i>` tags, an empty `title` array) must give a usable suggestion or be skipped, never throw. Tests in Task 1.
-- Gemini answers that name unknown ids, repeat an id, give an invalid kind, or are not JSON must fall back without an error reaching the reader. Tests in Task 2.
+- Gemini fanfic answers that are not JSON, name non-AO3 addresses or repeat a work must give fewer suggestions, never an error. Tests in Task 2.
 - A signed-out request to `/add/lookup` answers 401 and runs no source. Test in Task 3 and the smoke test.
 - Keyboard use: arrow keys wrap through suggestions and "None of these", Enter picks, Escape closes and keeps the typed text. Test in Task 4.
+
+## Amendments
+
+- 2026-12-26, after Task 2: AI ranking dropped (Nat's call after Gemini measured 4.5 to 5 seconds per call through LiteLLM). `Gemini.rank`, `applyRanking`, `parseRanking` and `Ranked` are removed; `fallbackOrder` is the catalog order. Task 2 steps that mention ranking are history.
 
 ---
 
@@ -162,7 +166,7 @@ export const lookupLimiter: FailureLimiter // in rate-limit.ts
 
 - Route: `GET /add/lookup?q=<text>[&fanfic=1]` answers `{ suggestions: Candidate[] }` with `Cache-Control: private, no-store`; 401 `{ error: "Sign in first." }` without `currentReader()`; 400 `{ error: "Type at least 3 characters." }` for a bad query; 429 as in Global Constraints.
 
-- [ ] **Step 1: Write failing tests for `suggest`** with stub sources and a stub `Gemini`: catalog mode merges all sources and uses Gemini's order; when Gemini throws, takes over 2 seconds, returns no known id, or is null, the result is `fallbackOrder`; a source returning `null` still lets the others through and the result is not cached; a second identical call (any case, extra spaces) hits the cache and calls no source; fanfic mode calls only `findFanfic` and returns `[]` with no Gemini.
+- [ ] **Step 1: Write failing tests for `suggest`** with stub sources and a stub `Gemini`: catalog mode merges all sources in `fallbackOrder`; a source returning `null` still lets the others through and the result is not cached; a second identical call (any case, extra spaces) hits the cache and calls no source; fanfic mode calls only `findFanfic`, returns `[]` with no Gemini or when it throws, and does not cache a throw.
 - [ ] **Step 2: Write failing tests for `normalizeQuery`** (" du ne " gives "du ne"; 2 and 301 characters give null; null gives null) and for `lookupLimiter` (the 121st attempt in 10 minutes is refused, one after the window passes is allowed).
 - [ ] **Step 3: Run** `pnpm vitest run src/lib/lookup src/lib/rate-limit.test.ts`. Expected: FAIL.
 - [ ] **Step 4: Implement** `lookup.ts` and the route. The route checks the reader, normalizes, then counts `lookupLimiter.attempt(String(reader.id))` only when `!isCached(...)`, then calls `suggest`. It passes `request.signal` through so a cancelled request stops its fetches.
@@ -212,5 +216,5 @@ export async function openAddForm(page: Page): Promise<void> // e2e/helpers.ts
 
 **Files:** in a worktree of `icco/icco.me`: `mist/docker-compose.yml` and the files the `recommender` LiteLLM key touches (`grep -rn LITELLM_KEY_RECOMMENDER`).
 
-- [ ] **Step 1:** Mirror the recommender key for reading: `GEMINI_API_KEY: ${LITELLM_KEY_READING:-}`, `GOOGLE_GEMINI_BASE_URL: http://litellm:4000`, and `LOOKUP_CONTACT` set to the site's own `reading@natdrop.com` mailbox on the `reading` service, plus whatever creates and exports the key.
+- [ ] **Step 1:** Mirror the recommender key for reading: `GEMINI_API_KEY: ${LITELLM_KEY_READING:-}`, `GOOGLE_GEMINI_BASE_URL: http://litellm:4000`, and `LOOKUP_CONTACT` set to the site's own `reading@natdrop.com` mailbox on the `reading` service, plus whatever creates and exports the key. Look up current Vertex pricing for models with Google Search grounding and, if one is cheaper than `gemini-3.5-flash-lite` for this use, add it to `mist/litellm/config.yaml` and name it in the PR (Nat's note).
 - [ ] **Step 2:** `yq -iP .` on edited YAML, commit `feat(mist): gemini key for the reading lookup`, push, open a PR with the icco/.github template. Do not merge it.

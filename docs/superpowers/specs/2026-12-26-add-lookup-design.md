@@ -7,7 +7,7 @@ Adding a work today means choosing a kind and filling up to eight fields by hand
 ## Goals
 
 - The add page starts with one box: what did you read. As the reader types a title, optionally with an author, a list of suggestions appears under it and updates with each pause in typing.
-- Suggestions come from real catalogs for books, papers and fanfic, ranked by AI.
+- Suggestions come from real catalogs for books and papers, ordered by how well the title matches, and from Gemini web search for AO3 fanfic.
 - Picking a suggestion opens the existing work form, filled in, with the dates. The reader can correct anything before saving.
 - Adding always works: no match, a failed search or a missing AI key all lead to the empty form.
 
@@ -29,13 +29,13 @@ Adding a work today means choosing a kind and filling up to eight fields by hand
 
 Decided with Nat on 2026-12-26.
 
-- Where guesses come from. Real sources first, then AI ranks (picked). Search Open Library, Crossref and OpenAlex together, then give Gemini the candidates to rank and to settle the kind. The alternative, Gemini with Google Search grounding alone, is one call and reaches Goodreads and Scholar pages indirectly, but can invent identifiers.
+- Where guesses come from. Real catalogs first (picked). Search Open Library, Crossref and OpenAlex together. The alternative, Gemini with Google Search grounding alone, is one call and reaches Goodreads and Scholar pages indirectly, but can invent identifiers.
 - Fanfic. AO3 answers every request from a server with its Cloudflare "Shields are up!" 403, search and work pages alike (checked 2026-12-26). Gemini with Google Search, limited to archiveofourown.org, finds fics instead (picked). Word count stays empty, because nothing can check it. The alternatives were no fanfic suggestions, and scraping AO3 in the hope that the server is not blocked.
 - How suggestions appear. As you type, no button (Nat's call). This replaced a Find it button with up to three cards.
-- When the AI ranks. On every update (picked), with the cheapest model available (Nat's note). The alternatives were catalogs only with no AI, and catalog results first with an AI re-rank once typing stops.
+- When the AI ranks. Never (Nat's call after a live test). Gemini through LiteLLM took 4.5 to 5 seconds per call, even for "say hi", so ranking every update would hold the list back by seconds. Catalog suggestions use the title-match order below, and Gemini only runs the AO3 search. Earlier picks, all dropped: ranking on every update; catalogs only with no AI; catalog order first with an AI re-rank when it lands.
 - Dates after picking a match. Finished starts as today (picked); the reader clears it for something still being read. The alternative kept both empty, as `/add` does now. "Fill it in yourself" keeps both empty.
 - Book covers. Allow Open Library covers in the content security policy (picked). The alternatives were no covers, and proxying covers through the site.
-- Gemini fills nothing but the order and the kind (builder's call, from the anti-goals). Every other field comes from a source record.
+- Gemini only finds fanfic. Every field of a book or paper comes from a catalog record.
 
 ## What people see
 
@@ -54,15 +54,15 @@ Decided with Nat on 2026-12-26.
   - Papers: Crossref works API (no key; send a contact `mailto` the operator configures, not a personal address in code). OpenAlex works API too when `OPENALEX_API_KEY` is set, since OpenAlex now shares one tiny free budget across all keyless callers on an address (builder's call).
   - Fanfic: Gemini with the Google Search tool, asked for AO3 works matching the query, returning title, authors, fandom and URL as JSON. A result whose URL is not `https://archiveofourown.org/works/<digits>` is dropped. It runs only after a longer pause (about 1 second), because search grounding costs more per call, and its results join the list when they arrive. Without a key there are no fanfic suggestions.
 - Each source's results are cached in memory by normalized query for 10 minutes, so retyping or backspacing does not refetch or call Gemini again.
-- The lookup runs the sources together, then sends the query and the candidates (at most about 15) to Gemini through LiteLLM, with the cheapest Gemini model the gateway routes (`gemini-3.5-flash-lite` today; confirm it is still the cheapest when building). Gemini returns the ids of the best five in order and, per id, the kind when it is ambiguous. Its answer is checked against the candidate ids; anything else is dropped. Fields shown and saved come from the candidate record, never from Gemini text.
-- Without `GEMINI_API_KEY`, or when Gemini fails or takes over 2 seconds, the lookup falls back to a plain ordering: exact title match first, then prefix match, then source order. Lookup still works in development and tests without a key.
+- The lookup runs the catalog sources together and orders their results: exact title match first, then titles starting with the query, then source order, at most five. The fanfic search uses the cheapest Gemini model the gateway routes that supports Google Search (`gemini-3.5-flash-lite` on 2026-12-26) and takes about 5 seconds, so its results join the list when they arrive.
+- Without `GEMINI_API_KEY`, or when Gemini fails, there are no fanfic suggestions. Lookup still works in development and tests without a key.
 - Lookups go through a GET Route Handler, `/add/lookup?q=...&fanfic=1`, not a Server Action: Next.js dispatches a client's Server Actions one at a time, so typing would queue them (`node_modules/next/dist/docs/app/guides/server-actions.md`). The client cancels the request for a superseded query. The handler answers 401 without a signed-in reader, validates the query (3 to 300 characters) and applies a per-reader limit of 120 lookups per 10 minutes, kept in memory like the sign-in limiter. A cached result for the same query does not count against the limit.
 - The client tags each lookup with a sequence number and ignores any answer older than the newest one shown.
 - The page policy in `src/proxy.ts` adds `https://covers.openlibrary.org` to `img-src`. The asset policy stays as it is.
 - Source base URLs come from env vars defaulting to the real hosts, so the e2e run points them at a local fake server, like the SMTP sink.
 - The add page becomes a client component: the search box with its suggestion list, then `WorkForm` with `initial` set from the picked match. `addWork` is unchanged.
 - Configuration: `GEMINI_API_KEY`, `GOOGLE_GEMINI_BASE_URL`, `LOOKUP_CONTACT` and optional `OPENALEX_API_KEY` env vars, server-side only, added to `.env.example` and the README.
-- Tests: each source parser against a saved fixture response; the ranking with a stubbed Gemini client, including an answer naming an unknown id; the fallback ordering; the cache; the limiter. The e2e test covers "Fill it in yourself", typing into the box and picking a suggestion with the keyboard, against the fake source server so CI does not reach the internet.
+- Tests: each source parser against a saved fixture response; the fanfic parser, including addresses that are not AO3 works; the title-match ordering; the cache; the limiter. The e2e test covers "Fill it in yourself", typing into the box and picking a suggestion with the keyboard, against the fake source server so CI does not reach the internet.
 
 ## Deployment
 

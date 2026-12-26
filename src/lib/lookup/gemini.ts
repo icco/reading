@@ -1,23 +1,13 @@
 import { GoogleGenAI } from "@google/genai"
 import { z } from "zod"
 
-import type { Ranked } from "./rank"
 import { type Candidate, candidate, type Env } from "./types"
 
 export const LOOKUP_MODEL = "gemini-3.5-flash-lite"
 
 export interface Gemini {
-  rank(
-    query: string,
-    candidates: Candidate[],
-    signal: AbortSignal
-  ): Promise<Ranked[]>
   findFanfic(query: string, signal: AbortSignal): Promise<Candidate[]>
 }
-
-const rankingSchema = z.object({
-  ranking: z.array(z.object({ id: z.string(), kind: z.string().optional() })),
-})
 
 function jsonIn(text: string | undefined): unknown {
   if (!text) return null
@@ -30,11 +20,6 @@ function jsonIn(text: string | undefined): unknown {
     }
   }
   return null
-}
-
-export function parseRanking(text: string | undefined): Ranked[] {
-  const parsed = rankingSchema.safeParse(jsonIn(text))
-  return parsed.success ? parsed.data.ranking : []
 }
 
 const fanficWork = z.object({
@@ -77,24 +62,6 @@ export function parseFanfic(body: unknown): Candidate[] {
   })
 }
 
-const rankingJsonSchema = {
-  type: "object",
-  properties: {
-    ranking: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          id: { type: "string" },
-          kind: { type: "string", enum: ["book", "paper", "fanfic"] },
-        },
-        required: ["id"],
-      },
-    },
-  },
-  required: ["ranking"],
-}
-
 const fanficJsonSchema = {
   type: "object",
   properties: {
@@ -115,27 +82,6 @@ const fanficJsonSchema = {
   required: ["works"],
 }
 
-function rankPrompt(query: string, candidates: Candidate[]): string {
-  const list = candidates.map(
-    ({ id, kind, title, creators, venue, fandom, year }) => ({
-      id,
-      kind,
-      title,
-      creators,
-      venue,
-      fandom,
-      year,
-    })
-  )
-  return [
-    "A reader is logging something they read and typed the text below.",
-    "Pick the candidates they most likely mean, best first, at most 5.",
-    "Leave out candidates that do not match. Set kind only if the listed kind is wrong.",
-    `Typed: ${JSON.stringify(query)}`,
-    `Candidates: ${JSON.stringify(list)}`,
-  ].join("\n")
-}
-
 function fanficPrompt(query: string): string {
   return [
     "Search archiveofourown.org for fan fiction works matching the text a reader typed.",
@@ -154,18 +100,6 @@ export function geminiFromEnv(env: Env = process.env): Gemini | null {
     httpOptions: { apiVersion: "v1beta", ...(baseUrl ? { baseUrl } : {}) },
   })
   return {
-    async rank(query, candidates, signal) {
-      const response = await ai.models.generateContent({
-        model: LOOKUP_MODEL,
-        contents: rankPrompt(query, candidates),
-        config: {
-          abortSignal: signal,
-          responseMimeType: "application/json",
-          responseJsonSchema: rankingJsonSchema,
-        },
-      })
-      return parseRanking(response.text)
-    },
     async findFanfic(query, signal) {
       const response = await ai.models.generateContent({
         model: LOOKUP_MODEL,
