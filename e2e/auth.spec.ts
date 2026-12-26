@@ -323,8 +323,10 @@ test("the email step sends a fresh link, to a corrected address", async ({
   )
   await page.goto(fresh)
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/emmy$/)
+  await expect(page).toHaveURL(/\/login\?confirmed=1$/)
   expect(await addressOf("Emmy")).toBe("emmy@example.com")
+  await fillSignIn(page, "Emmy", password)
+  await expect(page).toHaveURL(/\/readers\/emmy$/)
 })
 
 test("the email step checks the password again and the address", async ({
@@ -365,6 +367,7 @@ test("an account from before addresses meets the email step and keeps its log", 
   )
   await page.goto(link)
   await page.getByRole("button", { name: "Confirm my email" }).click()
+  await fillSignIn(page, "Dorothy", password)
   await expect(page).toHaveURL(/\/readers\/dorothy$/)
   await addWork(page, { title: "Kindred" })
   // As if her account were older than addresses.
@@ -384,8 +387,8 @@ test("an account from before addresses meets the email step and keeps its log", 
   )
   const fresh = linkIn((await mail.next("dorothy@example.net")).text)
 
-  // Opened where she never signed in. Her log has a work in it, so the link
-  // confirms the address and leaves the signing in to her password.
+  // Opened where she never signed in: the link confirms the address and leaves
+  // the signing in to her password.
   const elsewhere = await browser.newContext()
   const other = await elsewhere.newPage()
   await other.goto(fresh)
@@ -402,6 +405,10 @@ test("an account from before addresses meets the email step and keeps its log", 
   await expect(other).toHaveURL(/\/readers\/dorothy$/)
   await expect(other.getByRole("main")).toContainText("Kindred")
   await elsewhere.close()
+
+  // The session she started with her password before counts again.
+  await page.goto("/account")
+  await expect(page.getByText("Signed in as Dorothy.")).toBeVisible()
 })
 
 test("the email step is of no use for a reader who has confirmed", async ({

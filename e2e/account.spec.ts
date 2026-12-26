@@ -137,12 +137,15 @@ test("a new address takes effect once it is confirmed", async ({
   await expect(main).toContainText("Your address is ada@example.com.")
   expect(await addressOf("Ada")).toBe("ada@example.com")
 
+  // She is signed in already, so the link brings her back here. It starts no
+  // session of its own.
+  const sessions = await count("sessions")
   await page.goto(linkIn((await mail.next("ada@example.org")).text))
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/ada$/)
-  await page.goto("/account")
+  await expect(page).toHaveURL(/\/account$/)
   await expect(main).toContainText("Your address is ada@example.org.")
   expect(await addressOf("Ada")).toBe("ada@example.org")
+  expect(await count("sessions")).toBe(sessions)
 })
 
 test("the switch takes only its two values", async ({ page, request }) => {
@@ -176,7 +179,6 @@ test("a link sent to a mistyped address confirms it and lets nobody into the log
   browser,
 }) => {
   await signIn(page, "Grace")
-  await addWork(page, { title: "Parable of the Sower" })
   await page.goto("/account")
   await changeEmail(page, "grase@example.com", passwords.Grace)
   await expect(page.getByRole("main").getByRole("status")).toHaveText(CHECK)
@@ -206,24 +208,6 @@ test("a link sent to a mistyped address confirms it and lets nobody into the log
   await expect(page.getByRole("main")).toContainText(
     "Your address is grase@example.com."
   )
-})
-
-test("a signed-in reader who confirms a new address comes back to their Account page", async ({
-  page,
-  mail,
-}) => {
-  await signIn(page, "Grace")
-  await page.goto("/account")
-  await changeEmail(page, "grace@example.org", passwords.Grace)
-  await expect(page.getByRole("main").getByRole("status")).toHaveText(CHECK)
-  const sessions = await count("sessions")
-  await page.goto(linkIn((await mail.next("grace@example.org")).text))
-  await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/account$/)
-  await expect(page.getByRole("main")).toContainText(
-    "Your address is grace@example.org."
-  )
-  expect(await count("sessions")).toBe(sessions)
 })
 
 test("a reader deletes their account and everything in it", async ({
@@ -289,6 +273,8 @@ test("a deleted reader's name is free to sign up with again", async ({
   const message = await mail.next("grace@example.com")
   await page.goto(linkIn(message.text))
   await page.getByRole("button", { name: "Confirm my email" }).click()
+  await expect(page).toHaveURL(/\/login\?confirmed=1$/)
+  await fillSignIn(page, "Grace", "another password")
   await expect(page).toHaveURL(/\/readers\/grace$/)
   await expect(page.getByRole("main")).toContainText("Nothing here yet.")
 })

@@ -12,7 +12,8 @@ export default function SentPage() {
     <>
       <h1>Check your email</h1>
       <p className="mt-4">
-        We sent a link to confirm your address. It works for 24 hours.
+        We sent a link to confirm your address. It works for 24 hours. Once you
+        have confirmed, sign in with your name and password.
       </p>
       <p className="mt-4">
         If nothing arrives, <Link href="/login">sign in</Link> with your name

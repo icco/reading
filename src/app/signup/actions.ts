@@ -28,8 +28,9 @@ const NOT_SENT = {
   failed: "The confirmation email could not be sent. Try again later.",
 }
 
-// Nobody is signed in by this: the reader signs in through the link they are
-// sent. The answer is the same whether or not the address has an account.
+// Nobody is signed in by this, nor by the link: the reader signs in with their
+// password once the address is confirmed. The answer is the same whether or
+// not the address has an account.
 export async function signUp(
   _state: FormState,
   form: FormData

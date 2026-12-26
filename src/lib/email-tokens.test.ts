@@ -127,29 +127,12 @@ describe("confirming", () => {
     expect(await confirmEmail(db, token, now)).toEqual({
       ok: true,
       reader: { id: mary.id, name: "Mary" },
-      hasWorks: false,
     })
     expect(await findReaderEmail(db, mary.id)).toBe("Mary@Example.com")
     expect(await db.select().from(emailTokens)).toHaveLength(0)
     expect(await confirmEmail(db, token, now)).toEqual({
       ok: false,
       reason: "invalid",
-    })
-  })
-
-  it("says when the reader has works, whose log the link must not open", async () => {
-    const mary = await addUnconfirmedReader(db, "Mary")
-    const joan = await addUnconfirmedReader(db, "Joan")
-    await addKindred(mary.id)
-    const marys = await createEmailToken(db, mary.id, "mary@example.com", now)
-    const joans = await createEmailToken(db, joan.id, "joan@example.com", now)
-    expect(await confirmEmail(db, marys, now)).toMatchObject({
-      ok: true,
-      hasWorks: true,
-    })
-    expect(await confirmEmail(db, joans, now)).toMatchObject({
-      ok: true,
-      hasWorks: false,
     })
   })
 

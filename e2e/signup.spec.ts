@@ -18,6 +18,8 @@ const EMAIL_RULE = "Enter an email address, such as ada@example.com."
 const TAKEN = "That name is taken."
 const LIMIT = "Too many sign-ups from this address. Try again in an hour."
 const DEAD = "This link no longer works"
+// Where the link leaves whoever pressed its button: it signs nobody in.
+const CONFIRMED = /\/login\?confirmed=1$/
 
 // The limit counts per address, so each test signs up from its own.
 async function from(page: Page, address: string) {
@@ -77,7 +79,7 @@ function addressOf(name: string): Promise<string | null> {
 
 test.beforeAll(resetDatabase)
 
-test("a visitor signs up, confirms their address and lands on their own private log", async ({
+test("a visitor signs up, confirms their address, signs in and lands on their own private log", async ({
   page,
   mail,
 }) => {
@@ -111,21 +113,27 @@ test("a visitor signs up, confirms their address and lands on their own private 
     page.getByRole("heading", { level: 1, name: "Confirm your email" })
   ).toBeVisible()
   await page.getByRole("button", { name: "Confirm my email" }).click()
+  // The address is confirmed and nobody is signed in: that takes the password.
+  await expect(page).toHaveURL(CONFIRMED)
+  const main = page.getByRole("main")
+  await expect(main.getByRole("status")).toHaveText(
+    "Your email is confirmed. Sign in to open your log."
+  )
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
+  expect(await addressOf("Edsger")).toBe("edsger@example.com")
+  expect((await page.request.get("/readers/edsger")).status()).toBe(404)
+
+  await fillSignIn(page, "edsger", password)
   await expect(page).toHaveURL(/\/readers\/edsger$/)
   await expect(
     page.getByRole("heading", { level: 1, name: "Edsger's reading log" })
   ).toBeVisible()
-  const main = page.getByRole("main")
   await expect(main).toContainText("Nothing here yet.")
   await expect(main).toContainText("Only you can see this.")
   await expect(nav(page).getByRole("link", { name: "Account" })).toBeVisible()
-  expect(await addressOf("Edsger")).toBe("edsger@example.com")
 
   await signOut(page)
   expect((await page.request.get("/readers/edsger")).status()).toBe(404)
-  await page.goto("/login")
-  await fillSignIn(page, "edsger", password)
-  await expect(page).toHaveURL(/\/readers\/edsger$/)
 })
 
 test("opening the link confirms nothing, and the link works once", async ({
@@ -149,7 +157,8 @@ test("opening the link confirms nothing, and the link works once", async ({
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
 
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/hedy$/)
+  await expect(page).toHaveURL(CONFIRMED)
+  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
   expect(await addressOf("Hedy")).toBe("hedy@example.com")
 
   await page.goto(link)
@@ -170,7 +179,7 @@ test("a link pressed in a tab that was left open after it was used says so", asy
   await other.goto(link)
   await page.goto(link)
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/radia$/)
+  await expect(page).toHaveURL(CONFIRMED)
   await other.getByRole("button", { name: "Confirm my email" }).click()
   await expect(other.getByRole("main").getByRole("alert")).toContainText(DEAD)
   await other.close()
@@ -385,7 +394,7 @@ test("when the mail server is down, sign-up says so and the name stays free", as
   const link = await signUp(page, mail, "Offline", "offline@example.com")
   await page.goto(link)
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/offline$/)
+  await expect(page).toHaveURL(CONFIRMED)
 })
 
 test("the name of a sign-up that was never confirmed is free once its link has expired", async ({
@@ -407,6 +416,6 @@ test("the name of a sign-up that was never confirmed is free once its link has e
   expect(await readersNamed("stale")).toBe(1)
   await page.goto(link)
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await expect(page).toHaveURL(/\/readers\/stale$/)
+  await expect(page).toHaveURL(CONFIRMED)
   expect(await addressOf("stale")).toBe("stale2@example.com")
 })

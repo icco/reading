@@ -28,7 +28,7 @@ export default async function LoginPage({
   return (
     <>
       <h1>Sign in</h1>
-      {/* Where the link leaves a reader whose log it does not open by itself. */}
+      {/* Where the link leaves whoever pressed its button. */}
       {params.confirmed === "1" && (
         <p role="status" className="mt-4">
           Your email is confirmed. Sign in to open your log.

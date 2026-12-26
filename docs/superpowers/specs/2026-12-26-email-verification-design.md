@@ -31,16 +31,16 @@ Decided with Nat on 2026-12-26.
 
 - What a reader can do before confirming. Nothing: they cannot sign in (picked). The alternative signed them in at once with a private log and held back only going public, which lets unconfirmed accounts store data.
 - How mail is sent. SMTP to the site's own mail server with a mailbox for this site, through `nodemailer` (Nat's call on the server, mine on the library). A hosted mail API was not considered: the server exists and already sends for another site.
-- Whom the link signs in. Only an account that owns no works (my call after review, put to Nat on 2026-12-26). The link goes wherever the address typed points, and a mistyped one at the email step or on the Account page would otherwise sign a stranger in to a reader's log and notes.
+- Whom the link signs in. Nobody: every session starts from the password (Nat's call after review). The link goes wherever the address typed points, and a mistyped one at the email step or on the Account page would otherwise sign a stranger in to a reader's log and notes. The first design had the link sign the reader in.
 - What a mail scanner does to the link. The link opens a page with one button, and pressing the button confirms (my call). Confirming on the plain page load would let a scanner that fetches links use up the link before the reader sees it.
 
 ## What people see
 
-Sign-up: name, email and password. On success the page says "Check your email" and names no address. Nobody is signed in.
+Sign-up: name, email and password. On success the page says "Check your email", names no address, and says to sign in once the address is confirmed. Nobody is signed in.
 
 The message: plain text, subject "Confirm your email for Reading Log". It greets the reader by name, gives one link, says the link works for 24 hours, and says to ignore the message if they did not sign up.
 
-The link opens `/confirm?token=...`, which shows "Confirm your email" and one button. Pressing it confirms the address. For an account that owns no works, which every new sign-up is, it also signs the reader in and opens their log. For an account with works it signs nobody in: a reader who is signed in goes back to their Account page, and anyone else is sent to sign in with "Your email is confirmed. Sign in to open your log." A link that is unknown, used or older than 24 hours shows "This link no longer works. Sign in to get a new one."
+The link opens `/confirm?token=...`, which shows "Confirm your email" and one button. Pressing it confirms the address and signs nobody in. A reader who is signed in goes back to their Account page, and anyone else is sent to sign in with "Your email is confirmed. Sign in to open your log." A link that is unknown, used or older than 24 hours shows "This link no longer works. Sign in to get a new one."
 
 Sign-in: a reader with a confirmed address signs in as today. When the name and password are right but the account has no confirmed address, the page says "Confirm your email to sign in" and shows an email field and a "Send link" button. Sending posts the name, password and address together, so the password is checked again, and a fresh link goes to the address given. This one step serves a reader who lost the message, a reader who mistyped their address at sign-up, and an account from before this change.
 

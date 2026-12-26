@@ -12,11 +12,8 @@ const TOKEN_BYTES = 32
 const MAX_TOKEN_LENGTH = 128
 const UNIQUE_VIOLATION = "23505"
 
-// hasWorks tells a log with something in it from a new, empty account. Only
-// the empty one may be opened by the link alone.
 export type Confirmed =
-  | { ok: true; reader: Reader; hasWorks: boolean }
-  | { ok: false; reason: "invalid" | "taken" }
+  { ok: true; reader: Reader } | { ok: false; reason: "invalid" | "taken" }
 
 function digest(token: string): string {
   return createHash("sha256").update(token).digest("hex")
@@ -118,12 +115,7 @@ export async function confirmEmail(
       await tx
         .delete(emailTokens)
         .where(eq(emailTokens.readerId, link.readerId))
-      const owned = await tx
-        .select({ id: works.id })
-        .from(works)
-        .where(eq(works.readerId, link.readerId))
-        .limit(1)
-      return { ok: true, reader, hasWorks: owned.length > 0 }
+      return { ok: true, reader }
     })
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, reason: "taken" }
