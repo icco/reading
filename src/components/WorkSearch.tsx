@@ -11,6 +11,7 @@ type Mode = "catalog" | "fanfic"
 interface Found {
   query: string
   items: Candidate[]
+  error?: string
 }
 
 const NONE = "none"
@@ -64,32 +65,21 @@ export function WorkSearch({
   const [active, setActive] = useState<string | null>(null)
   const [catalog, setCatalog] = useState<Found | null>(null)
   const [fanfic, setFanfic] = useState<Found | null>(null)
-  const [pending, setPending] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const query = normalized(text)
 
   useEffect(() => {
     if (query.length < 3) return
     const controller = new AbortController()
     const run = (mode: Mode) => async () => {
-      if (mode === "catalog") setPending(query)
+      const save = mode === "catalog" ? setCatalog : setFanfic
       try {
         const found = await fetchSuggestions(query, mode, controller.signal)
         if (controller.signal.aborted) return
-        if (mode === "fanfic") {
-          setFanfic({ query, items: found.items })
-          return
-        }
-        setCatalog({ query, items: found.items })
-        setError(found.error ?? null)
-        setPending(null)
+        save({ query, ...found })
       } catch (failure) {
         if (controller.signal.aborted) return
         console.error(failure)
-        if (mode === "catalog") {
-          setCatalog({ query, items: [] })
-          setPending(null)
-        }
+        save({ query, items: [] })
       }
     }
     const timers = [
@@ -115,12 +105,13 @@ export function WorkSearch({
   const keys = [...items.map((item) => item.id), NONE]
   const activeIndex = showList && active !== null ? keys.indexOf(active) : -1
   const optionId = (index: number) => `${id}-option-${index}`
-  const searching = pending === query
+  const settled = [catalog, fanfic].filter((found) => found?.query === query)
+  const error = settled.find((found) => found?.error)?.error
   const status = error
     ? error
-    : searching
+    : settled.length < 2
       ? "Searching"
-      : catalog?.query === query && items.length === 0
+      : items.length === 0
         ? "No matches"
         : ""
 
