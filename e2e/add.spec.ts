@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
 import { SLOW_MS, test } from "./catalogs"
-import { resetDatabase, signIn } from "./helpers"
+import { entries, openEntry, resetDatabase, signIn } from "./helpers"
 
 test.describe.configure({ mode: "serial" })
 test.beforeAll(async () => {
@@ -27,11 +27,8 @@ function today(page: Page): Promise<string> {
 test("a title is enough to log a work as finished today", async ({ page }) => {
   await box(page).fill("Meant to Be Yours")
   await box(page).press("Enter")
-  await expect(page).toHaveURL(/\/works\/\d+$/)
-  const main = page.getByRole("main")
-  await expect(
-    main.getByRole("heading", { level: 1, name: "Meant to Be Yours" })
-  ).toBeVisible()
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+  const entry = await openEntry(page, "Meant to Be Yours")
   const day = await page.evaluate(() =>
     new Date().toLocaleDateString("en-US", {
       month: "short",
@@ -39,7 +36,7 @@ test("a title is enough to log a work as finished today", async ({ page }) => {
       year: "numeric",
     })
   )
-  await expect(main).toContainText(day)
+  await expect(entry).toContainText(`Finished ${day}`)
 })
 
 test("a long title is logged whole and not looked up", async ({ page }) => {
@@ -52,9 +49,7 @@ test("a long title is logged whole and not looked up", async ({ page }) => {
   await page.keyboard.insertText(title)
   await page.waitForTimeout(600)
   await box(page).press("Enter")
-  await expect(
-    page.getByRole("heading", { level: 1, name: title, exact: true })
-  ).toBeVisible()
+  await expect(entries(page).getByText(title, { exact: true })).toBeVisible()
   expect(asked).toEqual([])
 })
 
@@ -65,7 +60,7 @@ test("Enter logs the typed title when no suggestion is highlighted", async ({
   await expect(page.getByRole("option")).toHaveCount(2)
   await box(page).press("Enter")
   await expect(
-    page.getByRole("heading", { level: 1, name: "earthsea" })
+    entries(page).getByText("earthsea", { exact: true })
   ).toBeVisible()
 })
 
@@ -122,10 +117,8 @@ test("picking a book suggestion with the keyboard fills the form", async ({
   await expect(page.getByLabel("Started")).toHaveValue("")
   await expect(page.getByLabel("Finished")).toHaveValue(await today(page))
   await page.getByRole("button", { name: "Add to the log" }).click()
-  await expect(page).toHaveURL(/\/works\/\d+$/)
-  await expect(
-    page.getByRole("heading", { level: 1, name: "The Dispossessed" })
-  ).toBeVisible()
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+  await expect(entries(page).first()).toContainText("The Dispossessed")
 })
 
 test("a paper suggestion fills the venue and DOI", async ({ page }) => {

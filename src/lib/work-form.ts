@@ -1,5 +1,5 @@
 import type { Candidate } from "./lookup/types"
-import type { WorkInput } from "./validation"
+import type { LogEntry } from "./works"
 
 export const WORK_FIELDS = [
   "title",
@@ -18,6 +18,7 @@ export type WorkValues = Record<(typeof WORK_FIELDS)[number], string>
 
 export interface WorkFormState {
   error?: string
+  message?: string
   values?: WorkValues
 }
 
@@ -50,9 +51,10 @@ export function workValues(form: FormData): WorkValues {
   return values
 }
 
-export function valuesOfWork(work: WorkInput): WorkValues {
+export function valuesOfEntry(
+  work: Omit<LogEntry, "workId" | "readingId">
+): WorkValues {
   return {
-    ...emptyWork(),
     title: work.title,
     creators: work.creators,
     url: work.url ?? "",
@@ -61,6 +63,8 @@ export function valuesOfWork(work: WorkInput): WorkValues {
     doi: work.doi ?? "",
     fandom: work.fandom ?? "",
     wordCount: work.wordCount === null ? "" : String(work.wordCount),
+    startedOn: work.startedOn ?? "",
+    finishedOn: work.finishedOn ?? "",
   }
 }
 

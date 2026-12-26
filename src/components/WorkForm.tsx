@@ -12,18 +12,22 @@ export function WorkForm({
   action,
   initial,
   submitLabel,
-  withDates = false,
+  workId,
 }: {
   action: WorkFormAction
   initial: WorkValues
   submitLabel: string
-  withDates?: boolean
+  // The entry to change, when there already is one.
+  workId?: number
 }) {
   const [state, formAction] = useActionState(action, {})
   // React resets the form after the action; these bring back what was typed.
   const values = state.values ?? initial
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-4">
+      {workId !== undefined && (
+        <input type="hidden" name="workId" value={workId} />
+      )}
       <Field label="Title">
         <input
           name="title"
@@ -93,14 +97,12 @@ export function WorkForm({
           />
         </Field>
       </div>
-      {withDates && (
-        <DateFields
-          startedOn={values.startedOn}
-          finishedOn={values.finishedOn}
-        />
-      )}
+      <DateFields startedOn={values.startedOn} finishedOn={values.finishedOn} />
       <p role="alert" className="text-sm text-error empty:hidden">
         {state.error}
+      </p>
+      <p role="status" className="text-sm text-success empty:hidden">
+        {state.message}
       </p>
       <div>
         <SubmitButton>{submitLabel}</SubmitButton>

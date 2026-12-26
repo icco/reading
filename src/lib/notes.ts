@@ -19,12 +19,8 @@ function ownReadings(db: Db, readerId: number) {
 }
 
 // Notes are private: every read goes through here and returns only the notes
-// the viewer wrote, whoever owns the work and whether or not its log is public.
-export async function listNotes(
-  db: Db,
-  viewer: Reader,
-  workId: number
-): Promise<Note[]> {
+// the viewer wrote, whether or not their log is public.
+export async function listNotes(db: Db, viewer: Reader): Promise<Note[]> {
   return db
     .select({
       id: notes.id,
@@ -34,7 +30,7 @@ export async function listNotes(
     })
     .from(notes)
     .innerJoin(readings, eq(readings.id, notes.readingId))
-    .where(and(eq(readings.workId, workId), eq(readings.readerId, viewer.id)))
+    .where(eq(readings.readerId, viewer.id))
     .orderBy(asc(notes.createdAt), asc(notes.id))
 }
 

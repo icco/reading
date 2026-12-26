@@ -6,6 +6,7 @@ import { cache } from "react"
 import { LogList } from "@/components/LogList"
 import { currentReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
+import { listNotes } from "@/lib/notes"
 import { getReaderPage } from "@/lib/readers"
 import { listReadings } from "@/lib/works"
 
@@ -44,6 +45,7 @@ export default async function ReaderPage({ params }: Props) {
   const reader = await loadReader((await params).name)
   if (!reader) notFound()
   const rows = await listReadings(getDb(), reader.id)
+  const notes = reader.own ? await listNotes(getDb(), reader) : null
   return (
     <>
       <h1>{reader.name}&apos;s reading log</h1>
@@ -55,6 +57,7 @@ export default async function ReaderPage({ params }: Props) {
       )}
       <LogList
         rows={rows}
+        notes={notes}
         empty={reader.own && <Link href="/add">Add something you read.</Link>}
       />
     </>

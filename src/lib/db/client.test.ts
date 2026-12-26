@@ -88,6 +88,14 @@ describe("schema", () => {
     ).rejects.toThrow()
   })
 
+  it("refuses a second reading on a work", async () => {
+    const ada = await addReader(db, "Ada")
+    const work = await addWorkWithNote(ada.id)
+    await expect(
+      db.insert(readings).values({ workId: work.id, readerId: ada.id })
+    ).rejects.toThrow()
+  })
+
   it("starts a new reader private", async () => {
     const ada = await addReader(db, "Ada")
     const [row] = await db.select().from(readers).where(eq(readers.id, ada.id))

@@ -1,20 +1,23 @@
-import Link from "next/link"
 import type { ReactNode } from "react"
 
-import { formatDay } from "@/lib/format"
+import type { Note } from "@/lib/notes"
 import type { LogEntry } from "@/lib/works"
 import { groupByYear } from "@/lib/years"
+
+import { Entry } from "./Entry"
 
 function LogSection({
   id,
   title,
   count,
   rows,
+  notes,
 }: {
   id: string
   title: string
   count?: string
   rows: LogEntry[]
+  notes: Note[] | null
 }) {
   return (
     <section aria-labelledby={id} className="mt-10">
@@ -26,22 +29,13 @@ function LogSection({
       </div>
       <ul>
         {rows.map((row) => (
-          <li
-            key={row.readingId}
-            className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-base-200 py-2"
-          >
-            <span className="min-w-0 flex-1 basis-64">
-              <Link href={`/works/${row.workId}`}>{row.title}</Link>
-              {row.creators && (
-                <span className="ml-2 opacity-70">{row.creators}</span>
-              )}
-            </span>
-            {row.finishedOn && (
-              <time dateTime={row.finishedOn} className="text-sm tabular-nums">
-                {formatDay(row.finishedOn)}
-              </time>
-            )}
-          </li>
+          <Entry
+            key={row.workId}
+            entry={row}
+            notes={
+              notes && notes.filter((note) => note.readingId === row.readingId)
+            }
+          />
         ))}
       </ul>
     </section>
@@ -50,9 +44,12 @@ function LogSection({
 
 export function LogList({
   rows,
+  notes,
   empty,
 }: {
   rows: LogEntry[]
+  // null for everyone but the log's owner.
+  notes: Note[] | null
   // Shown after "Nothing here yet." when there are no rows.
   empty?: ReactNode
 }) {
@@ -63,7 +60,12 @@ export function LogList({
   return (
     <>
       {current.length > 0 && (
-        <LogSection id="reading-now" title="Reading now" rows={current} />
+        <LogSection
+          id="reading-now"
+          title="Reading now"
+          rows={current}
+          notes={notes}
+        />
       )}
       {years.map((group) => (
         <LogSection
@@ -72,6 +74,7 @@ export function LogList({
           title={String(group.year)}
           count={`${group.rows.length} read`}
           rows={group.rows}
+          notes={notes}
         />
       ))}
     </>

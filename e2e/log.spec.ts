@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test"
 
 import {
   addWork,
+  entries,
   fillWork,
   makePublic,
   nav,
@@ -27,13 +28,6 @@ const fic = {
 
 function section(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true })
-}
-
-function rows(page: Page) {
-  return page
-    .getByRole("main")
-    .getByRole("listitem")
-    .filter({ has: page.locator("a[href^='/works/']") })
 }
 
 test.describe.configure({ mode: "serial" })
@@ -114,14 +108,14 @@ test("readings are grouped by the year they were finished", async ({
     "2025",
   ])
   const now = section(page, "Reading now")
-  await expect(now.getByRole("listitem")).toHaveCount(1)
-  await expect(now.getByRole("listitem")).toContainText([
+  await expect(now.locator("> ul > li")).toHaveCount(1)
+  await expect(now.locator("> ul > li")).toContainText([
     /Attention Is All You Need.*Vaswani et al\./s,
   ])
-  await expect(section(page, "2026").getByRole("listitem")).toContainText([
+  await expect(section(page, "2026").locator("> ul > li")).toContainText([
     /The Dispossessed.*Ursula K\. Le Guin.*Mar 5/s,
   ])
-  await expect(section(page, "2025").getByRole("listitem")).toContainText([
+  await expect(section(page, "2025").locator("> ul > li")).toContainText([
     /A Fic About Tea.*teapot.*Dec 31/s,
   ])
   await expect(page.getByText("Nothing here yet.")).toHaveCount(0)
@@ -130,10 +124,10 @@ test("readings are grouped by the year they were finished", async ({
 test("a public log is readable by a visitor", async ({ page }) => {
   await page.goto("/readers/ada")
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
-  await expect(rows(page)).toHaveCount(3)
+  await expect(entries(page)).toHaveCount(3)
   await expect(
-    page.getByRole("link", { name: "The Dispossessed" })
-  ).toHaveAttribute("href", /^\/works\/\d+$/)
+    entries(page).getByText("The Dispossessed", { exact: true })
+  ).toBeVisible()
 })
 
 test("the home page welcomes a visitor and lists nothing", async ({ page }) => {
@@ -148,7 +142,7 @@ test("the home page welcomes a visitor and lists nothing", async ({ page }) => {
       "href",
       "/login"
     )
-    await expect(rows(page)).toHaveCount(0)
+    await expect(entries(page)).toHaveCount(0)
     await expect(main).not.toContainText("The Dispossessed")
   }
   await expect(nav(page).getByRole("link")).toHaveText([
@@ -162,7 +156,7 @@ test("the home page sends a reader to their own log", async ({ page }) => {
   await signIn(page, "Ada")
   await page.goto("/")
   await expect(page).toHaveURL(/\/readers\/ada$/)
-  await expect(rows(page)).toHaveCount(3)
+  await expect(entries(page)).toHaveCount(3)
 })
 
 test("the header links to my log", async ({ page }) => {
@@ -178,22 +172,14 @@ test("the header links to my log", async ({ page }) => {
   await expect(page).toHaveURL(/\/readers\/ada$/)
 })
 
-test("adding the same work again logs a reading, not a second work", async ({
-  page,
-}) => {
+test("adding the same work again makes a second entry", async ({ page }) => {
   await signIn(page, "Ada")
-  const first = await addWork(page, { ...book, finished: "2020-01-02" })
-  const again = await addWork(page, {
-    title: " the dispossessed ",
-    author: "URSULA K. LE GUIN",
-    finished: "2021-01-02",
-  })
-  expect(again).toBe(first)
-  await page.goto("/readers/ada")
-  await expect(rows(page)).toHaveCount(5)
-  const links = page.getByRole("link", { name: "The Dispossessed" })
-  await expect(links).toHaveCount(3)
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute("href", first)
-  }
+  await addWork(page, { ...book, finished: "2020-01-02" })
+  await expect(entries(page)).toHaveCount(4)
+  await expect(
+    entries(page).getByText(book.title, { exact: true })
+  ).toHaveCount(2)
+  await expect(
+    section(page, "2020").getByText(book.title, { exact: true })
+  ).toBeVisible()
 })

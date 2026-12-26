@@ -111,7 +111,7 @@ export const readings = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
-    index("readings_work_id_idx").on(table.workId),
+    uniqueIndex("readings_work_id_idx").on(table.workId),
     index("readings_finished_on_idx").on(table.finishedOn),
     // A reading can only sit on a work its own reader owns.
     foreignKey({

@@ -27,7 +27,6 @@ export function AddWork({ action }: { action: WorkFormAction }) {
           action={action}
           initial={initial}
           submitLabel="Add to the log"
-          withDates
         />
       </div>
     )

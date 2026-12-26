@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import postgres from "postgres"
 
 import { hashPassword } from "../src/lib/password"
@@ -99,11 +99,24 @@ export async function openAddForm(page: Page) {
   await expect(page.getByLabel("Title")).toBeVisible()
 }
 
-// Adds a work with the signed-in reader's reading and returns its page path.
-export async function addWork(page: Page, work: NewWork): Promise<string> {
+export function entries(page: Page) {
+  return page.getByRole("main").locator("section > ul > li")
+}
+
+// Expands the newest entry with this title on the log the page is showing.
+export async function openEntry(page: Page, title: string): Promise<Locator> {
+  const entry = entries(page)
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .first()
+  await entry.getByText(title, { exact: true }).first().click()
+  await expect(entry.locator("> details")).toHaveAttribute("open")
+  return entry
+}
+
+// Adds an entry as the signed-in reader, which leads to their log.
+export async function addWork(page: Page, work: NewWork): Promise<void> {
   await openAddForm(page)
   await fillWork(page, work)
   await page.getByRole("button", { name: "Add to the log" }).click()
-  await expect(page).toHaveURL(/\/works\/\d+$/)
-  return new URL(page.url()).pathname
+  await expect(page).toHaveURL(/\/readers\/[^/]+$/)
 }

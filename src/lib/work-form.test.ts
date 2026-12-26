@@ -4,7 +4,7 @@ import { candidate } from "./lookup/types"
 import {
   emptyWork,
   valuesOfCandidate,
-  valuesOfWork,
+  valuesOfEntry,
   workValues,
 } from "./work-form"
 
@@ -99,9 +99,9 @@ describe("work form values", () => {
     })
   })
 
-  it("come from a stored work for editing", () => {
+  it("come from a stored entry for editing", () => {
     expect(
-      valuesOfWork({
+      valuesOfEntry({
         title: "A Fic About Tea",
         creators: "teapot",
         url: "https://example.com/fic",
@@ -110,6 +110,8 @@ describe("work form values", () => {
         doi: null,
         fandom: "Earthsea",
         wordCount: 12000,
+        startedOn: null,
+        finishedOn: "2025-12-31",
       })
     ).toEqual({
       ...emptyWork(),
@@ -118,6 +120,7 @@ describe("work form values", () => {
       url: "https://example.com/fic",
       fandom: "Earthsea",
       wordCount: "12000",
+      finishedOn: "2025-12-31",
     })
   })
 })

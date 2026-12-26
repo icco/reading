@@ -5,6 +5,7 @@ import {
   fillSignIn,
   makePublic,
   nav,
+  openEntry,
   passwords,
   resetDatabase,
   signIn,
@@ -220,11 +221,12 @@ test("a reader deletes their account and everything in it", async ({
   const other = await elsewhere.newPage()
   await signIn(other, "Grace")
   await signIn(page, "Grace")
-  const work = await addWork(page, {
+  await addWork(page, {
     title: "Kindred",
     author: "Octavia E. Butler",
     finished: "2024-03-02",
   })
+  await openEntry(page, "Kindred")
   await page.getByText("Add a note", { exact: true }).click()
   await page.getByLabel("New note").fill("Dana deserved better.")
   await page.getByRole("button", { name: "Save note" }).click()
@@ -237,9 +239,7 @@ test("a reader deletes their account and everything in it", async ({
   await expect(page).toHaveURL(/\/$/)
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
 
-  for (const path of ["/readers/grace", work]) {
-    expect((await request.get(path)).status(), path).toBe(404)
-  }
+  expect((await request.get("/readers/grace")).status()).toBe(404)
   // Ada and her one work are all that is left.
   expect(await count("readers")).toBe(1)
   expect(await count("works")).toBe(1)

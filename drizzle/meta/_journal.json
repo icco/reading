@@ -36,6 +36,13 @@
       "when": 1798308360701,
       "tag": "0004_drop_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798316566559,
+      "tag": "0005_one_reading",
+      "breakpoints": true
     }
   ]
 }
