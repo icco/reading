@@ -2,13 +2,12 @@ import { createInterface } from "node:readline"
 
 import postgres from "postgres"
 
+import { isValidName, NAME_RULE } from "../src/lib/names.ts"
 import {
   hashPassword,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
 } from "../src/lib/password.ts"
-
-const MAX_NAME_LENGTH = 50
 
 function fail(message: string): never {
   console.error(message)
@@ -59,14 +58,16 @@ if (!name) {
     "Usage: set-password <name>\nCreates the reader or replaces their password, read from standard input."
   )
 }
-if (name.length > MAX_NAME_LENGTH) {
-  fail(`A name can have at most ${MAX_NAME_LENGTH} characters.`)
-}
 const url = process.env.DATABASE_URL
 if (!url) fail("DATABASE_URL is not set.")
 
 const sql = postgres(url, { max: 1, onnotice: () => {} })
 try {
+  // The name rule is for new readers. A name from before it keeps working.
+  const [existing] = await sql`
+    SELECT id FROM readers WHERE lower(name) = lower(${name})
+  `
+  if (!existing && !isValidName(name)) throw new Error(NAME_RULE)
   const password = process.stdin.isTTY
     ? await readHidden(`Password for ${name}: `)
     : await readLine()
