@@ -106,6 +106,51 @@ describe("parseCrossref", () => {
     expect(paper.year).toBeNull()
   })
 
+  it("keeps comparisons in a title while stripping tags", () => {
+    const [paper] = parseCrossref({
+      message: {
+        items: [
+          { DOI: "10.1/y", title: ["Effects of <i>p</i> < 0.05 and q > 0.9"] },
+        ],
+      },
+    })
+    expect(paper.title).toBe("Effects of p < 0.05 and q > 0.9")
+  })
+
+  it("strips tags nested to hide another tag", () => {
+    const [paper] = parseCrossref({
+      message: { items: [{ DOI: "10.1/z", title: ["A <scr<b>ipt>B"] }] },
+    })
+    expect(paper.title).not.toMatch(/<[a-z]/i)
+  })
+
+  it("marks a book record as a book with its ISBN", () => {
+    const [book] = parseCrossref({
+      message: {
+        items: [
+          {
+            DOI: "10.5040/1",
+            type: "book",
+            title: ["All You Need Is LSD"],
+            ISBN: ["0586038418", "9781350101272"],
+          },
+          { DOI: "10.5040/2", type: "monograph", title: ["Another"] },
+          { DOI: "10.5040/3", type: "book-chapter", title: ["A Chapter"] },
+        ],
+      },
+    })
+    expect(book).toMatchObject({ kind: "book", isbn: "9781350101272" })
+    const kinds = parseCrossref({
+      message: {
+        items: [
+          { DOI: "10.5040/2", type: "monograph", title: ["Another"] },
+          { DOI: "10.5040/3", type: "book-chapter", title: ["A Chapter"] },
+        ],
+      },
+    }).map((item) => item.kind)
+    expect(kinds).toEqual(["book", "paper"])
+  })
+
   it("skips items with an empty title", () => {
     expect(
       parseCrossref({ message: { items: [{ DOI: "10.1/x", title: [] }] } })
@@ -127,6 +172,41 @@ describe("parseOpenAlex", () => {
       fandom: null,
     })
     expect(paper.id).toMatch(/^openalex:/)
+  })
+
+  it("decodes an escaped DOI address once", () => {
+    const [paper] = parseOpenAlex({
+      results: [
+        {
+          id: "https://openalex.org/W2",
+          display_name: "Escaped",
+          doi: "https://doi.org/10.1002/(sici)1097%3C1%3E",
+        },
+      ],
+    })
+    expect(paper.doi).toBe("10.1002/(sici)1097<1>")
+  })
+
+  it("keeps a malformed escape as it is", () => {
+    const [paper] = parseOpenAlex({
+      results: [
+        {
+          id: "https://openalex.org/W3",
+          display_name: "Odd",
+          doi: "https://doi.org/10.1/100%",
+        },
+      ],
+    })
+    expect(paper.doi).toBe("10.1/100%")
+  })
+
+  it("marks an OpenAlex book as a book", () => {
+    const [book] = parseOpenAlex({
+      results: [
+        { id: "https://openalex.org/W4", display_name: "B", type: "book" },
+      ],
+    })
+    expect(book.kind).toBe("book")
   })
 
   it("keeps a work without a DOI or venue", () => {
