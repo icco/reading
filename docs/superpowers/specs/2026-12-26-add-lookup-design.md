@@ -6,57 +6,62 @@ Adding a work today means choosing a kind and filling up to eight fields by hand
 
 ## Goals
 
-- The add page starts with one box: what did you read. The reader types a title, optionally with an author, and presses Find it.
-- The site searches real catalogs for books, papers and fanfic and shows up to three matches.
-- Picking a match opens the existing work form, filled in, with the dates. The reader can correct anything before saving.
+- The add page starts with one box: what did you read. As the reader types a title, optionally with an author, a list of suggestions appears under it and updates with each pause in typing.
+- Suggestions come from real catalogs for books, papers and fanfic, ranked by AI.
+- Picking a suggestion opens the existing work form, filled in, with the dates. The reader can correct anything before saving.
 - Adding always works: no match, a failed search or a missing AI key all lead to the empty form.
 
 ## Non-goals
 
 - Changing the edit page. It keeps the full form.
 - Looking up works that are already logged, or refreshing a work's details later.
-- Covers or summaries stored with a work. A book card shows its Open Library cover; nothing new is saved.
+- Covers or summaries stored with a work. A book suggestion shows its Open Library cover; nothing new is saved.
 - Scraping Goodreads or Google Scholar. Neither has an API and both block scraping.
 
 ## Anti-goals
 
 - An ISBN, DOI, link or word count the AI made up. Identifiers and numbers come only from a source record.
-- A stranger with an account running up the AI bill. Sign-up is open, so lookups are limited per reader.
+- A stranger with an account running up the AI bill. Sign-up is open, so lookups are limited per reader and the model is the cheapest one available.
 - A slow or broken source blocking the page. Each source has a short timeout and its failure only removes its results.
+- Suggestions that flicker back to an older query. A late answer to an earlier keystroke is dropped.
 
 ## Approaches
 
 Decided with Nat on 2026-12-26.
 
 - Where guesses come from. Real sources first, then AI ranks (picked). Search Open Library, Crossref, OpenAlex and AO3 together, then give Gemini the candidates to rank and to settle the kind. The alternative, Gemini with Google Search grounding alone, is one call and reaches Goodreads and Scholar pages indirectly, but can invent identifiers.
-- What the reader gets back. Up to three matches to pick from (picked). The alternatives were filling the form with the best guess, and saving the best guess straight away. Picking catches wrong editions and same-title fics before they are saved.
-- Dates after picking a match. Finished starts as today (picked); the reader clears it for something still being read. The alternative kept both empty, as `/add` does now. "Fill it in yourself" and "None of these" keep both empty.
+- How suggestions appear. As you type, no button (Nat's call). This replaced a Find it button with up to three cards.
+- When the AI ranks. On every update (picked), with the cheapest model available (Nat's note). The alternatives were catalogs only with no AI, and catalog results first with an AI re-rank once typing stops.
+- Dates after picking a match. Finished starts as today (picked); the reader clears it for something still being read. The alternative kept both empty, as `/add` does now. "Fill it in yourself" keeps both empty.
 - Book covers. Allow Open Library covers in the content security policy (picked). The alternatives were no covers, and proxying covers through the site.
 - Gemini fills nothing but the order and the kind (builder's call, from the anti-goals). Every other field comes from a source record.
 
 ## What people see
 
-1. `/add` shows a box "What did you read?" with a Find it button and a "Fill it in yourself" link.
-2. Find it shows up to three cards: title, author, kind badge, and one line of detail (year and cover for a book, venue and year for a paper, fandom and word count for a fic). Under them, "None of these" opens the empty form with the typed title.
-3. Picking a card shows the existing form filled from that match, with Finished set to today and Started empty. Add to the log saves it.
-4. No matches, or a lookup that failed, shows a short line saying so and the empty form with the title filled.
-5. A reader over the lookup limit sees "Too many lookups, try again in a few minutes" and the empty form.
+1. `/add` shows a box "What did you read?" and a "Fill it in yourself" link.
+2. After 3 characters and a pause of about 300ms, a list opens under the box with up to five suggestions: title, author, kind badge, and one line of detail (year and small cover for a book, venue and year for a paper, fandom and word count for a fic). It shows a quiet loading state while a lookup runs and keeps the previous suggestions until new ones arrive. The last row, "None of these", opens the empty form with the typed title.
+3. Arrow keys move through the list, Enter or a click picks, Escape closes it. The box and list follow the combobox pattern so screen readers announce suggestions.
+4. Picking a suggestion shows the existing form filled from it, with Finished set to today and Started empty. Add to the log saves it.
+5. No matches or a failed lookup shows "No matches" in the list, with "None of these" still there.
+6. A reader over the lookup limit sees "Too many lookups, try again in a few minutes" in the list, with "None of these" still there.
 
 ## How it works
 
-- A new `src/lib/lookup/` module. One function per source returns candidates in a shared shape: kind, title, creators, url, isbn, venue, doi, fandom, wordCount, year, cover, and the source name. Each source fetches with a 5 second timeout and returns no candidates on any failure, logging the error.
+- A new `src/lib/lookup/` module. One function per source returns candidates in a shared shape: kind, title, creators, url, isbn, venue, doi, fandom, wordCount, year, cover, and the source name. Each source fetches with a 3 second timeout and returns no candidates on any failure, logging the error.
 - Sources:
   - Books: Open Library search API (no key).
   - Papers: Crossref works API and OpenAlex works API (no key; send a contact `mailto` the operator configures, not a personal address in code).
-  - Fanfic: AO3 work search results page, parsed with jsdom (already a dependency). Title, authors, fandoms, word count and the work URL come from the listing.
-- The lookup runs the sources together, then sends the query and the candidates (at most about 15) to Gemini through LiteLLM. Gemini returns the ids of the best three in order and, per id, the kind when it is ambiguous. Its answer is checked against the candidate ids; anything else is dropped. Fields shown and saved come from the candidate record, never from Gemini text.
-- Without `GEMINI_API_KEY`, or when Gemini fails, the lookup falls back to a plain ordering: exact title match first, then by source order. Lookup still works in development and tests without a key.
-- A Server Action `lookupWork` beside the add page starts with `requireReader()`, validates the query (1 to 300 characters) and applies a per-reader limit of 20 lookups per 10 minutes, kept in memory like the sign-in limiter.
+  - Fanfic: AO3 work search results page, parsed with jsdom (already a dependency). Title, authors, fandoms, word count and the work URL come from the listing. An AO3 rate limit or Cloudflare page counts as a failed source.
+- Each source's results are cached in memory by normalized query for 10 minutes, so retyping or backspacing does not refetch, and AO3 sees fewer requests.
+- The lookup runs the sources together, then sends the query and the candidates (at most about 15) to Gemini through LiteLLM, with the cheapest Gemini model the gateway routes (`gemini-3.5-flash-lite` today; confirm it is still the cheapest when building). Gemini returns the ids of the best five in order and, per id, the kind when it is ambiguous. Its answer is checked against the candidate ids; anything else is dropped. Fields shown and saved come from the candidate record, never from Gemini text.
+- Without `GEMINI_API_KEY`, or when Gemini fails or takes over 2 seconds, the lookup falls back to a plain ordering: exact title match first, then prefix match, then source order. Lookup still works in development and tests without a key.
+- A Server Action `lookupWork` beside the add page starts with `requireReader()`, validates the query (3 to 300 characters) and applies a per-reader limit of 120 lookups per 10 minutes, kept in memory like the sign-in limiter. A cached result for the same query does not count against the limit.
+- The client tags each lookup with a sequence number and ignores any answer older than the newest one shown.
 - The page policy in `src/proxy.ts` adds `https://covers.openlibrary.org` to `img-src`. The asset policy stays as it is.
 - Source base URLs come from env vars defaulting to the real hosts, so the e2e run points them at a local fake server, like the SMTP sink.
-- The add page becomes a client step flow: query box, match cards, then `WorkForm` with `initial` set from the picked match. `addWork` is unchanged.
+- The add page becomes a client component: the search box with its suggestion list, then `WorkForm` with `initial` set from the picked match. `addWork` is unchanged.
 - Configuration: `GEMINI_API_KEY`, `GOOGLE_GEMINI_BASE_URL` and `LOOKUP_CONTACT` env vars, server-side only, added to `.env.example` and the README.
-- Tests: each source parser against a saved fixture response; the ranking with a stubbed Gemini client, including an answer naming an unknown id; the fallback ordering; the limiter. The e2e test covers "Fill it in yourself" and a lookup against the fake source server so CI does not reach the internet.
+- Tests: each source parser against a saved fixture response; the ranking with a stubbed Gemini client, including an answer naming an unknown id; the fallback ordering; the cache; the limiter. The e2e test covers "Fill it in yourself", typing into the box and picking a suggestion with the keyboard, against the fake source server so CI does not reach the internet.
 
 ## Deployment
 
@@ -64,7 +69,6 @@ Decided with Nat on 2026-12-26.
 
 ## Left to the builder
 
-- The model name sent through LiteLLM, from what the gateway already routes (a `gemini-*` flash model).
 - Exact prompt wording and the JSON schema for Gemini's reply.
-- Card layout details within daisyUI.
-- How a fetched AO3 page is matched when AO3 returns its rate limit or Cloudflare page: treat as a failed source.
+- Suggestion list layout within daisyUI.
+- The exact pause and timeouts, within what keeps the list feeling live.
