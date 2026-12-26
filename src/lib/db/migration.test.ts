@@ -1,0 +1,133 @@
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+
+import { drizzle } from "drizzle-orm/postgres-js"
+import { migrate } from "drizzle-orm/postgres-js/migrator"
+import postgres from "postgres"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+
+const baseUrl = process.env.DATABASE_URL
+if (!baseUrl) throw new Error("Tests need DATABASE_URL")
+
+const name = `reading_migration_${process.pid}`
+const scratchUrl = new URL(baseUrl)
+scratchUrl.pathname = `/${name}`
+const current = path.join(process.cwd(), "drizzle")
+
+const admin = postgres(baseUrl, { max: 1, onnotice: () => {} })
+let sql: postgres.Sql
+let first = ""
+
+// The schema as the first release left it, holding rows two readers share.
+beforeAll(async () => {
+  await admin.unsafe(`DROP DATABASE IF EXISTS ${name}`)
+  await admin.unsafe(`CREATE DATABASE ${name}`)
+  sql = postgres(scratchUrl.href, { max: 1, onnotice: () => {} })
+
+  first = await mkdtemp(path.join(tmpdir(), "reading-migration-"))
+  await mkdir(path.join(first, "meta"))
+  await copyFile(
+    path.join(current, "0000_init.sql"),
+    path.join(first, "0000_init.sql")
+  )
+  const journal = JSON.parse(
+    await readFile(path.join(current, "meta", "_journal.json"), "utf8")
+  )
+  journal.entries = journal.entries.slice(0, 1)
+  await writeFile(
+    path.join(first, "meta", "_journal.json"),
+    JSON.stringify(journal)
+  )
+  await migrate(drizzle({ client: sql }), { migrationsFolder: first })
+
+  await sql`INSERT INTO readers (name, password_hash) VALUES ('Ada', 'x'), ('Grace', 'x'), ('Edsger', 'x')`
+  await sql`
+    INSERT INTO works (kind, title, creators, isbn) VALUES
+      ('book', 'The Dispossessed', 'Ursula K. Le Guin', '9780061054884'),
+      ('book', 'Piranesi', 'Susanna Clarke', NULL),
+      ('book', 'Orphan', '', NULL)`
+  await sql`
+    INSERT INTO readings (work_id, reader_id, finished_on) VALUES
+      (1, 1, '2025-06-01'), (1, 2, '2025-07-01'), (1, 1, '2026-01-05'), (2, 2, NULL)`
+  await sql`INSERT INTO notes (reading_id, body) VALUES (1, 'Anarres'), (2, 'Urras')`
+
+  await migrate(drizzle({ client: sql }), { migrationsFolder: current })
+})
+
+afterAll(async () => {
+  await sql?.end()
+  await admin.unsafe(`DROP DATABASE IF EXISTS ${name}`)
+  await admin.end()
+  if (first) await rm(first, { recursive: true })
+})
+
+function state() {
+  return Promise.all([
+    sql`SELECT name, is_public FROM readers ORDER BY name`,
+    sql`SELECT w.id, w.title, r.name AS reader FROM works w JOIN readers r ON r.id = w.reader_id ORDER BY w.id`,
+    sql`SELECT g.id, g.work_id, r.name AS reader FROM readings g JOIN readers r ON r.id = g.reader_id ORDER BY g.id`,
+    sql`SELECT reading_id, body FROM notes ORDER BY id`,
+  ])
+}
+
+describe("moving a shared log to one log per reader", () => {
+  it("makes every reader who was there public", async () => {
+    const [readers] = await state()
+    expect(readers.map((row) => [row.name, row.is_public])).toEqual([
+      ["Ada", true],
+      ["Edsger", true],
+      ["Grace", true],
+    ])
+  })
+
+  it("gives the earliest reader the work and each other reader a copy", async () => {
+    const [, works] = await state()
+    expect(works.map((row) => ({ ...row }))).toEqual([
+      { id: 1, title: "The Dispossessed", reader: "Ada" },
+      { id: 2, title: "Piranesi", reader: "Grace" },
+      { id: expect.any(Number), title: "The Dispossessed", reader: "Grace" },
+    ])
+    const [copy] = await sql`SELECT * FROM works WHERE id = ${works[2].id}`
+    expect(copy).toMatchObject({
+      kind: "book",
+      creators: "Ursula K. Le Guin",
+      isbn: "9780061054884",
+    })
+  })
+
+  it("keeps each reading and its notes with its reader", async () => {
+    const [, works, readings, notes] = await state()
+    const copyId = works[2].id
+    expect(readings.map((row) => ({ ...row }))).toEqual([
+      { id: 1, work_id: 1, reader: "Ada" },
+      { id: 2, work_id: copyId, reader: "Grace" },
+      { id: 3, work_id: 1, reader: "Ada" },
+      { id: 4, work_id: 2, reader: "Grace" },
+    ])
+    expect(notes.map((row) => ({ ...row }))).toEqual([
+      { reading_id: 1, body: "Anarres" },
+      { reading_id: 2, body: "Urras" },
+    ])
+  })
+
+  it("leaves no helper column behind", async () => {
+    const columns = await sql`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_name = 'works' AND column_name = 'copied_from'`
+    expect(columns).toHaveLength(0)
+  })
+
+  it("changes nothing when applied again", async () => {
+    const before = await state()
+    await migrate(drizzle({ client: sql }), { migrationsFolder: current })
+    expect(await state()).toEqual(before)
+  })
+})

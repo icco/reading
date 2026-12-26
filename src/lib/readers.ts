@@ -8,10 +8,20 @@ export interface Reader {
   name: string
 }
 
+export interface StoredReader extends Reader {
+  passwordHash: string
+  isPublic: boolean
+}
+
+export interface ReaderPage extends Reader {
+  isPublic: boolean
+  own: boolean
+}
+
 export async function findReaderByName(
   db: Db,
   name: string
-): Promise<(Reader & { passwordHash: string }) | null> {
+): Promise<StoredReader | null> {
   const trimmed = name.trim()
   if (!trimmed) return null
   const [reader] = await db
@@ -19,10 +29,25 @@ export async function findReaderByName(
       id: readers.id,
       name: readers.name,
       passwordHash: readers.passwordHash,
+      isPublic: readers.isPublic,
     })
     .from(readers)
     .where(sql`lower(${readers.name}) = lower(${trimmed})`)
   return reader ?? null
+}
+
+// The one place that decides who may see a reader's log: anyone when it is
+// public, otherwise only the reader. A hidden log looks like a missing one.
+export async function getReaderPage(
+  db: Db,
+  viewer: Reader | null,
+  name: string
+): Promise<ReaderPage | null> {
+  const reader = await findReaderByName(db, name)
+  if (!reader) return null
+  const own = reader.id === viewer?.id
+  if (!reader.isPublic && !own) return null
+  return { id: reader.id, name: reader.name, isPublic: reader.isPublic, own }
 }
 
 export async function listReaders(db: Db): Promise<Reader[]> {

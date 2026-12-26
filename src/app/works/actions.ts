@@ -37,12 +37,14 @@ export async function updateWork(
   _state: WorkFormState,
   form: FormData
 ): Promise<WorkFormState> {
-  await requireReader()
+  const reader = await requireReader()
   const work = parseWork(form)
   if (!work.ok) return { error: work.error, values: workValues(form) }
   const id = parseId(String(workId))
   const saved =
-    id === null ? null : await works.editWork(getDb(), id, work.value)
+    id === null
+      ? null
+      : await works.editOwnWork(getDb(), reader.id, id, work.value)
   if (saved === null) return { error: GONE, values: workValues(form) }
   revalidatePath("/", "layout")
   redirect(`/works/${saved}`)

@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm"
 import {
+  boolean,
   date,
+  foreignKey,
   index,
   integer,
   pgEnum,
@@ -22,6 +24,8 @@ export const readers = pgTable(
     id: id(),
     name: text().notNull(),
     passwordHash: text("password_hash").notNull(),
+    // Whether anyone but the reader may see their log.
+    isPublic: boolean("is_public").notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [
@@ -43,30 +47,37 @@ export const sessions = pgTable(
   (table) => [index("sessions_reader_id_idx").on(table.readerId)]
 )
 
-export const works = pgTable("works", {
-  id: id(),
-  kind: workKind().notNull(),
-  title: text().notNull(),
-  creators: text().notNull().default(""),
-  url: text(),
-  isbn: text(),
-  venue: text(),
-  doi: text(),
-  fandom: text(),
-  wordCount: integer("word_count"),
-  createdAt: createdAt(),
-})
+export const works = pgTable(
+  "works",
+  {
+    id: id(),
+    readerId: integer("reader_id")
+      .notNull()
+      .references(() => readers.id, { onDelete: "cascade" }),
+    kind: workKind().notNull(),
+    title: text().notNull(),
+    creators: text().notNull().default(""),
+    url: text(),
+    isbn: text(),
+    venue: text(),
+    doi: text(),
+    fandom: text(),
+    wordCount: integer("word_count"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("works_reader_id_idx").on(table.readerId),
+    // The target of the readings foreign key below.
+    uniqueIndex("works_id_reader_id_idx").on(table.id, table.readerId),
+  ]
+)
 
 export const readings = pgTable(
   "readings",
   {
     id: id(),
-    workId: integer("work_id")
-      .notNull()
-      .references(() => works.id, { onDelete: "cascade" }),
-    readerId: integer("reader_id")
-      .notNull()
-      .references(() => readers.id),
+    workId: integer("work_id").notNull(),
+    readerId: integer("reader_id").notNull(),
     startedOn: date("started_on", { mode: "string" }),
     finishedOn: date("finished_on", { mode: "string" }),
     createdAt: createdAt(),
@@ -74,6 +85,12 @@ export const readings = pgTable(
   (table) => [
     index("readings_work_id_idx").on(table.workId),
     index("readings_finished_on_idx").on(table.finishedOn),
+    // A reading can only sit on a work its own reader owns.
+    foreignKey({
+      name: "readings_work_reader_fk",
+      columns: [table.workId, table.readerId],
+      foreignColumns: [works.id, works.readerId],
+    }).onDelete("cascade"),
   ]
 )
 

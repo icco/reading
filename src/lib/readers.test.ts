@@ -1,7 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { addReader, resetDb, testDb } from "./db/testing"
-import { findReaderByName, listReaders, updatePassword } from "./readers"
+import { addReader, makePublic, resetDb, testDb } from "./db/testing"
+import {
+  findReaderByName,
+  getReaderPage,
+  listReaders,
+  updatePassword,
+} from "./readers"
 
 const db = testDb()
 
@@ -15,6 +20,7 @@ describe("readers", () => {
       id: ada.id,
       name: "Ada",
       passwordHash: "hash-a",
+      isPublic: false,
     })
   })
 
@@ -41,5 +47,39 @@ describe("readers", () => {
     expect((await findReaderByName(db, "Ada"))?.passwordHash).toBe("new")
     expect((await findReaderByName(db, "Grace"))?.passwordHash).toBe("hers")
     expect(grace.name).toBe("Grace")
+  })
+})
+
+describe("a reader's page", () => {
+  it("is found whatever the case of the name", async () => {
+    const ada = await addReader(db, "Ada")
+    const page = { id: ada.id, name: "Ada", isPublic: false, own: true }
+    expect(await getReaderPage(db, ada, "ada")).toEqual(page)
+    expect(await getReaderPage(db, ada, "ADA")).toEqual(page)
+  })
+
+  it("is hidden while private from everyone but its reader", async () => {
+    const ada = await addReader(db, "Ada")
+    const grace = await addReader(db, "Grace")
+    expect(await getReaderPage(db, null, "Ada")).toBeNull()
+    expect(await getReaderPage(db, grace, "Ada")).toBeNull()
+    expect(await getReaderPage(db, ada, "Ada")).toMatchObject({ own: true })
+  })
+
+  it("is shown to anyone once public", async () => {
+    const ada = await addReader(db, "Ada")
+    const grace = await addReader(db, "Grace")
+    await makePublic(db, ada.id)
+    const page = { id: ada.id, name: "Ada", isPublic: true, own: false }
+    expect(await getReaderPage(db, null, "ada")).toEqual(page)
+    expect(await getReaderPage(db, grace, "ada")).toEqual(page)
+    expect(await getReaderPage(db, ada, "ada")).toEqual({ ...page, own: true })
+  })
+
+  it("is null for a name nobody has", async () => {
+    const ada = await addReader(db, "Ada")
+    expect(await getReaderPage(db, ada, "Grace")).toBeNull()
+    expect(await getReaderPage(db, null, "")).toBeNull()
+    expect(await getReaderPage(db, null, "%")).toBeNull()
   })
 })

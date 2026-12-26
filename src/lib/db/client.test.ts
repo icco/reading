@@ -14,7 +14,7 @@ afterAll(() => db.$client.end())
 async function addWorkWithNote(readerId: number) {
   const [work] = await db
     .insert(works)
-    .values({ kind: "book", title: "The Dispossessed" })
+    .values({ kind: "book", title: "The Dispossessed", readerId })
     .returning()
   const [reading] = await db
     .insert(readings)
@@ -70,12 +70,27 @@ describe("schema", () => {
     expect(await db.select().from(notes)).toEqual([])
   })
 
-  it("refuses to delete a reader who has readings", async () => {
+  it("removes a reader's works, readings and notes with the reader", async () => {
     const ada = await addReader(db, "Ada")
     await addWorkWithNote(ada.id)
+    await db.delete(readers).where(eq(readers.id, ada.id))
+    expect(await db.select().from(works)).toEqual([])
+    expect(await db.select().from(readings)).toEqual([])
+    expect(await db.select().from(notes)).toEqual([])
+  })
+
+  it("refuses a reading on another reader's work", async () => {
+    const ada = await addReader(db, "Ada")
+    const grace = await addReader(db, "Grace")
+    const work = await addWorkWithNote(ada.id)
     await expect(
-      db.delete(readers).where(eq(readers.id, ada.id))
+      db.insert(readings).values({ workId: work.id, readerId: grace.id })
     ).rejects.toThrow()
-    expect(await db.select().from(readings)).toHaveLength(1)
+  })
+
+  it("starts a new reader private", async () => {
+    const ada = await addReader(db, "Ada")
+    const [row] = await db.select().from(readers).where(eq(readers.id, ada.id))
+    expect(row.isPublic).toBe(false)
   })
 })
