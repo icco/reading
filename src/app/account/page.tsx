@@ -6,11 +6,16 @@ import { SubmitButton } from "@/components/SubmitButton"
 import { requireReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { MIN_PASSWORD_LENGTH } from "@/lib/password"
-import { findReaderByName, readerPath } from "@/lib/readers"
+import { findReaderByName, findReaderEmail, readerPath } from "@/lib/readers"
 import { site } from "@/lib/site"
 
 import { signOut } from "../login/actions"
-import { changePassword, deleteAccount, setVisibility } from "./actions"
+import {
+  changeEmail,
+  changePassword,
+  deleteAccount,
+  setVisibility,
+} from "./actions"
 
 export const metadata: Metadata = {
   title: "Account",
@@ -21,6 +26,7 @@ export default async function AccountPage() {
   const reader = await requireReader("/account")
   const isPublic =
     (await findReaderByName(getDb(), reader.name))?.isPublic ?? false
+  const email = await findReaderEmail(getDb(), reader.id)
   const path = readerPath(reader.name)
   return (
     <>
@@ -50,6 +56,44 @@ export default async function AccountPage() {
           {isPublic ? "Make it private" : "Make it public"}
         </SubmitButton>
       </form>
+      <h2 className="mt-10 text-xl">Email</h2>
+      <p className="mt-4">Your address is {email}. Only you can see it.</p>
+      <ActionForm
+        action={changeEmail}
+        className="mt-4 flex max-w-sm flex-col gap-4"
+      >
+        {/* The hint sits outside the label, so the field is named by its label alone. */}
+        <div className="flex flex-col gap-1">
+          <label htmlFor="new-email" className="text-sm font-medium">
+            New email
+          </label>
+          <input
+            id="new-email"
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+            aria-describedby="new-email-hint"
+            className="input w-full"
+          />
+          <p id="new-email-hint" className="text-sm opacity-70">
+            We send a link to the new address. Your address changes when you
+            confirm it.
+          </p>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium">Your password</span>
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            className="input w-full"
+          />
+        </label>
+        <SubmitButton>Change email</SubmitButton>
+      </ActionForm>
       <h2 className="mt-10 text-xl">Change password</h2>
       <ActionForm
         action={changePassword}

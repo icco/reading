@@ -32,7 +32,7 @@ It asks for a password of at least 12 characters and needs `DATABASE_URL`. Add a
 node scripts/delete-reader.ts Ada
 ```
 
-It does not ask first, and prints what it removed. In the container the commands are `node set-password.mjs Ada` and `node delete-reader.mjs Ada`, for example `docker exec -it <container> node set-password.mjs Ada`. Readers change their own password and delete their own account on the Account page.
+It does not ask first, and prints what it removed. In the container the commands are `node set-password.mjs Ada` and `node delete-reader.mjs Ada`, for example `docker exec -it <container> node set-password.mjs Ada`. Readers change their own password and email address, and delete their own account, on the Account page. A new address takes effect once the link sent to it is confirmed.
 
 ## Using it
 

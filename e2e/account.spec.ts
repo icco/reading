@@ -59,6 +59,92 @@ test("a reader makes their log public and private again", async ({
   await expect(main).toContainText("Only you can see this.")
 })
 
+async function changeEmail(page: Page, email: string, password: string) {
+  await page.getByLabel("New email", { exact: true }).fill(email)
+  await page.getByLabel("Your password", { exact: true }).fill(password)
+  await page.getByRole("button", { name: "Change email" }).click()
+}
+
+function addressOf(name: string): Promise<string | null> {
+  return withDatabase(async (sql) => {
+    const [reader] = await sql`SELECT email FROM readers WHERE name = ${name}`
+    return reader.email
+  })
+}
+
+const CHECK =
+  "Check your new address for the link. Your address changes when you confirm it."
+
+test("the account page shows the reader their address", async ({ page }) => {
+  await signIn(page, "Ada")
+  await page.goto("/account")
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("heading", { level: 2, name: "Email" })
+  ).toBeVisible()
+  await expect(main).toContainText(
+    "Your address is ada@example.com. Only you can see it."
+  )
+})
+
+test("changing the address is refused without the password, for a malformed address, and for the one in use", async ({
+  page,
+  mail,
+}) => {
+  await signIn(page, "Ada")
+  await page.goto("/account")
+  const before = mail.count()
+  const alert = page.getByRole("main").getByRole("alert")
+  await changeEmail(page, "ada@example.org", "not the password")
+  await expect(alert).toHaveText("Your current password is wrong.")
+  // The browser lets this address through; the site wants a domain with a dot.
+  await changeEmail(page, "ada@example", passwords.Ada)
+  await expect(alert).toHaveText(
+    "Enter an email address, such as ada@example.com."
+  )
+  await changeEmail(page, "ADA@example.com", passwords.Ada)
+  await expect(alert).toHaveText("That is already your address.")
+  expect(mail.count()).toBe(before)
+  expect(await addressOf("Ada")).toBe("ada@example.com")
+})
+
+test("an address another reader has looks like any other until its link is used", async ({
+  page,
+  mail,
+}) => {
+  await signIn(page, "Ada")
+  await page.goto("/account")
+  await changeEmail(page, "grace@example.com", passwords.Ada)
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(CHECK)
+  await page.goto(linkIn((await mail.next("grace@example.com")).text))
+  await page.getByRole("button", { name: "Confirm my email" }).click()
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "This address already belongs to another account. Sign in to that one instead."
+  )
+  expect(await addressOf("Ada")).toBe("ada@example.com")
+  expect(await addressOf("Grace")).toBe("grace@example.com")
+})
+
+test("a new address takes effect once it is confirmed", async ({
+  page,
+  mail,
+}) => {
+  await signIn(page, "Ada")
+  await page.goto("/account")
+  const main = page.getByRole("main")
+  await changeEmail(page, "ada@example.org", passwords.Ada)
+  await expect(main.getByRole("status")).toHaveText(CHECK)
+  await expect(main).toContainText("Your address is ada@example.com.")
+  expect(await addressOf("Ada")).toBe("ada@example.com")
+
+  await page.goto(linkIn((await mail.next("ada@example.org")).text))
+  await page.getByRole("button", { name: "Confirm my email" }).click()
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+  await page.goto("/account")
+  await expect(main).toContainText("Your address is ada@example.org.")
+  expect(await addressOf("Ada")).toBe("ada@example.org")
+})
+
 test("the switch takes only its two values", async ({ page, request }) => {
   await signIn(page, "Ada")
   await page.goto("/account")
