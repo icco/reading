@@ -74,9 +74,13 @@ The Add page looks works up as a reader types. Each reader gets 120 uncached loo
 | `LOOKUP_CONTACT`   | An address Crossref may write to about the site's requests |
 | `OPENALEX_API_KEY` | Adds OpenAlex to the paper search                          |
 
+To build the image yourself:
+
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
 docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t reading .
 ```
 
-The design is in [docs/superpowers/specs](docs/superpowers/specs): the [reading log](docs/superpowers/specs/2026-12-25-reading-log-design.md), [sign-up](docs/superpowers/specs/2026-12-26-sign-up-design.md), which supersedes it where the two differ, and [email verification](docs/superpowers/specs/2026-12-26-email-verification-design.md), which adds to sign-up.
+## Design
+
+[docs/design.md](docs/design.md) says how the site works and why.
