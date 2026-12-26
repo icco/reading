@@ -68,9 +68,10 @@ export function QuickAdd({
   const [found, setFound] = useState<Found | null>(null)
   const query = normalized(text)
   const searching = query.length >= 3 && query.length <= 300
+  const answered = found?.query
 
   useEffect(() => {
-    if (!searching) return
+    if (!searching || answered === query) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
@@ -87,7 +88,7 @@ export function QuickAdd({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, searching])
+  }, [query, searching, answered])
 
   const items = found?.items ?? []
   const showList = open && searching && items.length > 0
@@ -95,7 +96,7 @@ export function QuickAdd({
     ? items.findIndex((item) => item.id === active)
     : -1
   const optionId = (index: number) => `${id}-option-${index}`
-  const looking = searching && found?.query !== query
+  const looking = searching && answered !== query
   const limited = searching && found?.query === query ? found.error : undefined
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
