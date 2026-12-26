@@ -7,6 +7,7 @@ import {
   parseDates,
   parseEmailField,
   parseId,
+  parseNewPassword,
   parseNote,
   parseSignUp,
   parseWork,
@@ -313,6 +314,65 @@ describe("parseEmailField", () => {
     expect(
       parseEmailField(form({ email: "ada@example.com\nBcc: eve@example.com" }))
     ).toEqual(refused)
+  })
+})
+
+describe("a new password", () => {
+  const password = "correct horse"
+
+  function typed(fields: Record<string, string>) {
+    return parseNewPassword(form({ password, repeat: password, ...fields }))
+  }
+
+  it("is taken as typed when it is typed twice", () => {
+    expect(typed({})).toEqual({ ok: true, value: password })
+    const padded = "  correct horse  "
+    expect(typed({ password: padded, repeat: padded })).toEqual({
+      ok: true,
+      value: padded,
+    })
+  })
+
+  it("is at least 12 characters", () => {
+    expect(password).toHaveLength(13)
+    expect(typed({ password: "twelve chars", repeat: "twelve chars" })).toEqual(
+      { ok: true, value: "twelve chars" }
+    )
+    expect(typed({ password: "elevenchars", repeat: "elevenchars" })).toEqual({
+      ok: false,
+      error: "Use at least 12 characters.",
+    })
+  })
+
+  it("is at most 1000 characters", () => {
+    const longest = "a".repeat(1000)
+    expect(typed({ password: longest, repeat: longest })).toEqual({
+      ok: true,
+      value: longest,
+    })
+    const longer = "a".repeat(1001)
+    expect(typed({ password: longer, repeat: longer })).toEqual({
+      ok: false,
+      error: "Use at most 1000 characters.",
+    })
+  })
+
+  it("must be typed the same twice", () => {
+    expect(typed({ repeat: `${password}x` })).toEqual({
+      ok: false,
+      error: "The two passwords do not match.",
+    })
+  })
+
+  it("is refused when a field is missing", () => {
+    expect(parseNewPassword(form({ repeat: password }))).toEqual({
+      ok: false,
+      error: "Use at least 12 characters.",
+    })
+    expect(parseNewPassword(form({ password }))).toEqual({
+      ok: false,
+      error: "The two passwords do not match.",
+    })
   })
 })
 

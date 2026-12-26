@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process"
 import { expect, type Page } from "@playwright/test"
 import postgres from "postgres"
 
+import { hashPassword } from "../src/lib/password"
+
 export const passwords = {
   Ada: "correct horse battery",
   Grace: "staple staple staple",
@@ -42,6 +44,18 @@ export async function resetDatabase(): Promise<void> {
       }
     )
   }
+}
+
+// A reader who can sign in, with the confirmed address <name>@example.com.
+// Written straight to the database, so it sends no mail.
+export async function addReader(name: string, password: string): Promise<void> {
+  const hash = await hashPassword(password)
+  const email = `${name.toLowerCase()}@example.com`
+  await withDatabase(
+    (sql) => sql`
+      INSERT INTO readers (name, password_hash, email)
+      VALUES (${name}, ${hash}, ${email})`
+  )
 }
 
 // A new reader's log is private. The switch itself is tested on the account page.
