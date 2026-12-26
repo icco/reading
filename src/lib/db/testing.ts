@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm"
 
+import type { EntryInput } from "../validation"
 import { createDb, type Db } from "./client"
 import { readers } from "./schema"
 
@@ -10,7 +11,7 @@ export function testDb(): Db {
 }
 
 export async function resetDb(db: Db): Promise<void> {
-  await db.execute(sql`TRUNCATE readers, works RESTART IDENTITY CASCADE`)
+  await db.execute(sql`TRUNCATE readers RESTART IDENTITY CASCADE`)
 }
 
 // A reader who can sign in: their address is <name>@example.com.
@@ -44,4 +45,21 @@ export async function makePublic(db: Db, readerId: number): Promise<void> {
     .update(readers)
     .set({ isPublic: true })
     .where(eq(readers.id, readerId))
+}
+
+export function entryInput(fields: Partial<EntryInput> = {}): EntryInput {
+  return {
+    title: "The Dispossessed",
+    creators: "Ursula K. Le Guin",
+    url: null,
+    isbn: null,
+    venue: null,
+    doi: null,
+    fandom: null,
+    wordCount: null,
+    startedOn: null,
+    finishedOn: null,
+    notes: "",
+    ...fields,
+  }
 }

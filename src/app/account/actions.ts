@@ -131,7 +131,7 @@ export async function deleteAccount(
     return { error: "Your current password is wrong." }
   }
   loginLimiter.reset(key)
-  // Their works, readings, notes and every session go with the reader.
+  // Their entries and every session go with the reader.
   await deleteReader(db, reader.id)
   await endSession()
   revalidatePath("/", "layout")

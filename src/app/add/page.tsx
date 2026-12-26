@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { AddWork } from "@/components/AddWork"
 import { requireReader } from "@/lib/auth"
 
-import { addWork } from "../readers/[name]/actions"
+import { addEntry } from "../readers/[name]/actions"
 
 export const metadata: Metadata = {
   title: "Add",
@@ -15,7 +15,7 @@ export default async function AddPage() {
   return (
     <>
       <h1>Add something you read</h1>
-      <AddWork action={addWork} />
+      <AddWork action={addEntry} />
     </>
   )
 }

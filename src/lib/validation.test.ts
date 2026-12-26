@@ -5,9 +5,9 @@ import { NAME_RULE } from "./names"
 import {
   parseDates,
   parseEmailField,
+  parseEntry,
   parseId,
   parseNewPassword,
-  parseNote,
   parseSignUp,
   parseWork,
   safeNext,
@@ -174,9 +174,11 @@ describe("a character the database cannot hold", () => {
       ok: true,
       value: { title: "The Dispossessed" },
     })
-    expect(parseNote(form({ body: "Anarres\u0000 is cold." }))).toEqual({
+    expect(
+      parseEntry(form({ ...book, notes: "Anarres\u0000 is cold." }))
+    ).toMatchObject({
       ok: true,
-      value: "Anarres is cold.",
+      value: { notes: "Anarres is cold." },
     })
     expect(work({ title: "\u0000" })).toEqual({
       ok: false,
@@ -235,27 +237,64 @@ describe("parseDates", () => {
   })
 })
 
-describe("parseNote", () => {
-  it("trims the note", () => {
-    expect(parseNote(form({ body: "  Anarres is cold.\n" }))).toEqual({
+describe("parseEntry", () => {
+  it("reads the details, the dates and the notes together", () => {
+    expect(
+      parseEntry(
+        form({
+          ...book,
+          fandom: "Earthsea",
+          finishedOn: "2026-12-03",
+          notes: "  Anarres is cold.\n",
+        })
+      )
+    ).toEqual({
       ok: true,
-      value: "Anarres is cold.",
+      value: {
+        title: "The Dispossessed",
+        creators: "",
+        url: null,
+        isbn: null,
+        venue: null,
+        doi: null,
+        fandom: "Earthsea",
+        wordCount: null,
+        startedOn: null,
+        finishedOn: "2026-12-03",
+        notes: "Anarres is cold.",
+      },
     })
   })
 
-  it("needs some text", () => {
-    expect(parseNote(form({ body: " \n " }))).toEqual({
-      ok: false,
-      error: "Write something first.",
+  it("needs nothing but a title", () => {
+    expect(parseEntry(form(book))).toMatchObject({
+      ok: true,
+      value: { notes: "", startedOn: null, finishedOn: null },
     })
-    expect(parseNote(form({})).ok).toBe(false)
+    expect(parseEntry(form({ notes: "Anarres" }))).toEqual({
+      ok: false,
+      error: "Give it a title.",
+    })
   })
 
-  it("limits a note to 20000 characters", () => {
-    expect(parseNote(form({ body: "a".repeat(20000) })).ok).toBe(true)
-    expect(parseNote(form({ body: "a".repeat(20001) }))).toEqual({
+  it("refuses dates in the wrong order", () => {
+    expect(
+      parseEntry(
+        form({ ...book, startedOn: "2026-12-03", finishedOn: "2026-12-02" })
+      )
+    ).toEqual({
       ok: false,
-      error: "Keep a note under 20000 characters.",
+      error: "The finish date cannot be before the start date.",
+    })
+  })
+
+  it("allows notes up to the limit", () => {
+    expect(parseEntry(form({ ...book, notes: "a".repeat(20000) })).ok).toBe(
+      true
+    )
+    expect(parseEntry(form({ ...book, notes: "a".repeat(20001) }))).toEqual({
+      ok: false,
+      error: "Keep your notes under 20000 characters.",
     })
   })
 })

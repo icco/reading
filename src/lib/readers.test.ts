@@ -1,15 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { emailTokens, notes, readers, readings, works } from "./db/schema"
+import { emailTokens, entries, readers } from "./db/schema"
 import {
   addReader,
   addUnconfirmedReader,
+  entryInput,
   makePublic,
   resetDb,
   testDb,
 } from "./db/testing"
 import { createEmailToken, findEmailToken } from "./email-tokens"
-import { addNote } from "./notes"
+import { addEntry, listEntries } from "./entries"
 import { createPasswordToken, findPasswordToken } from "./password-tokens"
 import {
   createReader,
@@ -23,7 +24,6 @@ import {
   updatePassword,
 } from "./readers"
 import { createSession, readerForToken } from "./sessions"
-import { addWorkWithReading, listReadings } from "./works"
 
 const db = testDb()
 
@@ -210,36 +210,21 @@ describe("a reader's visibility", () => {
 })
 
 describe("deleting a reader", () => {
-  const book = {
-    title: "The Dispossessed",
-    creators: "Ursula K. Le Guin",
-    url: null,
-    isbn: null,
-    venue: null,
-    doi: null,
-    fandom: null,
-    wordCount: null,
-  }
-  const none = { startedOn: null, finishedOn: null }
-
   async function withLog(name: string) {
     const reader = await addReader(db, name)
-    const { readingId } = await addWorkWithReading(db, reader.id, book, none)
-    await addNote(db, reader.id, readingId, `a note by ${name}`)
+    await addEntry(db, reader.id, entryInput({ notes: `a note by ${name}` }))
     const { token } = await createSession(db, reader.id)
     return { ...reader, token }
   }
 
-  it("removes their works, readings, notes and sessions with them", async () => {
+  it("removes their entries and sessions with them", async () => {
     const ada = await withLog("Ada")
     const grace = await withLog("Grace")
     expect(await deleteReader(db, ada.id)).toBe(true)
     expect(await findReaderByName(db, "Ada")).toBeNull()
-    expect(await listReadings(db, ada.id)).toEqual([])
+    expect(await listEntries(db, ada.id)).toEqual([])
     expect(await readerForToken(db, ada.token)).toBeNull()
-    expect(await db.select().from(works)).toHaveLength(1)
-    expect(await db.select().from(readings)).toHaveLength(1)
-    expect((await db.select().from(notes)).map((note) => note.body)).toEqual([
+    expect((await db.select().from(entries)).map((row) => row.notes)).toEqual([
       "a note by Grace",
     ])
     expect(await readerForToken(db, grace.token)).toMatchObject({

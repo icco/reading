@@ -12,21 +12,21 @@ export function WorkForm({
   action,
   initial,
   submitLabel,
-  workId,
+  entryId,
 }: {
   action: WorkFormAction
   initial: WorkValues
   submitLabel: string
   // The entry to change, when there already is one.
-  workId?: number
+  entryId?: number
 }) {
   const [state, formAction] = useActionState(action, {})
   // React resets the form after the action; these bring back what was typed.
   const values = state.values ?? initial
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-4">
-      {workId !== undefined && (
-        <input type="hidden" name="workId" value={workId} />
+      {entryId !== undefined && (
+        <input type="hidden" name="entryId" value={entryId} />
       )}
       <Field label="Title">
         <input
@@ -98,6 +98,15 @@ export function WorkForm({
         </Field>
       </div>
       <DateFields startedOn={values.startedOn} finishedOn={values.finishedOn} />
+      <Field label="Notes" hint="Markdown works. Only you can see your notes.">
+        <textarea
+          name="notes"
+          maxLength={20000}
+          rows={4}
+          defaultValue={values.notes}
+          className="textarea w-full"
+        />
+      </Field>
       <p role="alert" className="text-sm text-error empty:hidden">
         {state.error}
       </p>

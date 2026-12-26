@@ -11,16 +11,18 @@ import {
 } from "./helpers"
 
 const TITLE = "The Dispossessed"
+const FIRST = "**Anarres** is cold.\n\n- dust\n- walls"
 
 function notes(page: Page) {
   return entries(page).getByRole("article")
 }
 
-async function addNote(page: Page, body: string) {
-  const mine = entries(page)
-  await mine.getByText("Add a note", { exact: true }).click()
-  await mine.getByLabel("New note").fill(body)
-  await mine.getByRole("button", { name: "Save note" }).click()
+async function saveNotes(page: Page, body: string) {
+  const entry = await openEntry(page, TITLE)
+  await entry.getByText("Edit", { exact: true }).click()
+  await entry.getByLabel("Notes").fill(body)
+  await entry.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(entry.getByText("Saved.")).toBeVisible()
 }
 
 test.describe.configure({ mode: "serial" })
@@ -29,7 +31,7 @@ test.beforeAll(async () => {
   await makePublic("Ada")
 })
 
-test("a reader writes a note in Markdown on their own reading", async ({
+test("a reader writes notes in Markdown when adding an entry", async ({
   page,
 }) => {
   await signIn(page, "Ada")
@@ -37,20 +39,18 @@ test("a reader writes a note in Markdown on their own reading", async ({
     title: TITLE,
     author: "Ursula K. Le Guin",
     finished: "2026-03-05",
+    notes: FIRST,
   })
   await openEntry(page, TITLE)
-  await addNote(page, "**Anarres** is cold.\n\n- dust\n- walls")
   const note = notes(page)
   await expect(note).toHaveCount(1)
   await expect(note.locator("strong")).toHaveText("Anarres")
   await expect(note.locator("li")).toHaveText(["dust", "walls"])
   await expect(note.locator(".prose")).not.toContainText("**")
-  await expect(entries(page).getByLabel("New note")).toHaveValue("")
+  await expect(entries(page).getByLabel("Notes")).toHaveValue(FIRST)
 })
 
-test("another reader sees a public work without its notes", async ({
-  page,
-}) => {
+test("another reader sees a public log without its notes", async ({ page }) => {
   await signIn(page, "Grace")
   await page.goto("/readers/ada")
   await openEntry(page, TITLE)
@@ -60,7 +60,6 @@ test("another reader sees a public work without its notes", async ({
   await expect(main).not.toContainText("Anarres")
   await expect(main.getByRole("button")).toHaveCount(0)
   await expect(main.locator("form, input, textarea")).toHaveCount(0)
-  await expect(main.getByText("Add a note", { exact: true })).toHaveCount(0)
   for (const path of ["/readers/ada", "/readers/ADA"]) {
     const response = await page.request.get(path)
     expect(response.status()).toBe(200)
@@ -68,7 +67,7 @@ test("another reader sees a public work without its notes", async ({
   }
 })
 
-test("a visitor sees the readings but none of the notes", async ({
+test("a visitor sees the entries but none of the notes", async ({
   page,
   request,
 }) => {
@@ -95,18 +94,27 @@ test("a session that has ended sees no notes", async ({ page, context }) => {
   await page.goto("/readers/ada")
   await openEntry(page, TITLE)
   await expect(page.getByRole("main").getByRole("article")).toHaveCount(0)
-  await expect(page.getByRole("main")).not.toContainText("Anarres")
+  const html = await (await page.request.get("/readers/ada")).text()
+  expect(html).not.toContain("Anarres")
 })
 
-test("markup in a note is shown as text and runs nothing", async ({ page }) => {
+test("a reader rewrites their notes", async ({ page }) => {
   await signIn(page, "Ada")
   await page.goto("/readers/ada")
-  await openEntry(page, TITLE)
-  await addNote(
+  await saveNotes(page, "Anarres is *dry*.")
+  await expect(notes(page).locator("em")).toHaveText("dry")
+  await expect(notes(page)).not.toContainText("cold")
+  await expect(notes(page)).toHaveCount(1)
+})
+
+test("markup in notes is shown as text and runs nothing", async ({ page }) => {
+  await signIn(page, "Ada")
+  await page.goto("/readers/ada")
+  await saveNotes(
     page,
     '<script>window.pwned = 1</script>\n\n<img src="x" onerror="window.pwned = 1">\n\n[a link](javascript:window.pwned=1) and [safe](https://example.com/)'
   )
-  const note = notes(page).nth(1)
+  const note = notes(page)
   await expect(note).toContainText("a link")
   await expect(note.locator("script, img")).toHaveCount(0)
   await expect(note.locator("a[href^='javascript']")).toHaveCount(0)
@@ -118,33 +126,12 @@ test("markup in a note is shown as text and runs nothing", async ({ page }) => {
   expect(await page.evaluate(() => "pwned" in window)).toBe(false)
 })
 
-test("an empty note is refused", async ({ page }) => {
+test("emptying the notes removes them", async ({ page }) => {
   await signIn(page, "Ada")
   await page.goto("/readers/ada")
-  await openEntry(page, TITLE)
-  await addNote(page, "   ")
-  await expect(
-    page.getByRole("main").getByRole("alert").filter({ hasText: /./ })
-  ).toHaveText("Write something first.")
-  await expect(notes(page)).toHaveCount(2)
-})
-
-test("a reader edits and deletes their own note", async ({ page }) => {
-  await signIn(page, "Ada")
-  await page.goto("/readers/ada")
-  await openEntry(page, TITLE)
-  const note = notes(page).first()
-  await note.getByText("Edit note", { exact: true }).click()
-  await expect(note.getByLabel("Your note")).toHaveValue(
-    "**Anarres** is cold.\n\n- dust\n- walls"
-  )
-  await note.getByLabel("Your note").fill("Anarres is *dry*.")
-  await note.getByRole("button", { name: "Save changes" }).click()
-  await expect(notes(page).first().locator("em")).toHaveText("dry")
-  await expect(notes(page).first()).not.toContainText("cold")
-  await expect(notes(page)).toHaveCount(2)
-
-  await notes(page).first().getByRole("button", { name: "Delete note" }).click()
-  await expect(notes(page)).toHaveCount(1)
-  await expect(page.getByRole("main")).not.toContainText("Anarres")
+  await saveNotes(page, "   ")
+  await expect(notes(page)).toHaveCount(0)
+  await page.reload()
+  await expect(entries(page)).toHaveCount(1)
+  await expect(entries(page).getByLabel("Notes")).toHaveValue("")
 })

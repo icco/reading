@@ -20,6 +20,10 @@ export interface ReadingDates {
   finishedOn: string | null
 }
 
+export interface EntryInput extends WorkInput, ReadingDates {
+  notes: string
+}
+
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
 
 const MAX_ID = 2147483647
@@ -104,10 +108,9 @@ const datesSchema = z
     "The finish date cannot be before the start date."
   )
 
-const noteSchema = z
+const notesSchema = z
   .string()
-  .min(1, "Write something first.")
-  .max(20000, "Keep a note under 20000 characters.")
+  .max(20000, "Keep your notes under 20000 characters.")
 
 // Postgres cannot hold a NUL, so one in a field is dropped, not stored.
 function text(form: FormData, name: string): string {
@@ -157,8 +160,17 @@ export function parseDates(form: FormData): Parsed<ReadingDates> {
   )
 }
 
-export function parseNote(form: FormData): Parsed<string> {
-  return result(noteSchema.safeParse(text(form, "body")))
+export function parseEntry(form: FormData): Parsed<EntryInput> {
+  const work = parseWork(form)
+  if (!work.ok) return work
+  const dates = parseDates(form)
+  if (!dates.ok) return dates
+  const notes = result(notesSchema.safeParse(text(form, "notes")))
+  if (!notes.ok) return notes
+  return {
+    ok: true,
+    value: { ...work.value, ...dates.value, notes: notes.value },
+  }
 }
 
 // Padding is trimmed and the rest is taken as typed, so an address with a

@@ -13,12 +13,6 @@ import {
 } from "./helpers"
 
 // Ada keeps her log private. Grace's is public.
-async function addNote(page: Page, body: string) {
-  await page.getByText("Add a note", { exact: true }).click()
-  await page.getByLabel("New note").fill(body)
-  await page.getByRole("button", { name: "Save note" }).click()
-  await expect(page.getByRole("article")).toContainText(body)
-}
 
 test.describe.configure({ mode: "serial" })
 test.beforeAll(async ({ browser }) => {
@@ -30,9 +24,8 @@ test.beforeAll(async ({ browser }) => {
     title: "Piranesi",
     author: "Susanna Clarke",
     finished: "2026-02-01",
+    notes: "The House is vast.",
   })
-  await openEntry(page, "Piranesi")
-  await addNote(page, "The House is vast.")
   await signOut(page)
   await signIn(page, "Grace")
   await openAddForm(page)
@@ -40,9 +33,9 @@ test.beforeAll(async ({ browser }) => {
   await page.getByLabel("Author").fill("Octavia E. Butler")
   await page.getByLabel("Link").fill("https://example.com/kindred")
   await page.getByLabel("Finished").fill("2024-03-02")
+  await page.getByLabel("Notes").fill("Dana deserved better.")
   await page.getByRole("button", { name: "Add to the log" }).click()
-  await openEntry(page, "Kindred")
-  await addNote(page, "Dana deserved better.")
+  await expect(entries(page)).toContainText(["Kindred"])
   await page.close()
 })
 
@@ -155,11 +148,9 @@ test("a name no reader can have is simply not found", async ({ request }) => {
 function everything() {
   return withDatabase(async (sql) =>
     JSON.stringify({
-      works: await sql`SELECT id, reader_id, title FROM works ORDER BY id`,
-      readings: await sql`
-        SELECT id, work_id, reader_id, started_on, finished_on
-        FROM readings ORDER BY id`,
-      notes: await sql`SELECT id, reading_id, body FROM notes ORDER BY id`,
+      entries: await sql`
+        SELECT id, reader_id, title, started_on, finished_on, notes
+        FROM entries ORDER BY id`,
     })
   )
 }
@@ -178,10 +169,9 @@ test("forms aimed at another reader's rows change nothing", async ({
 }) => {
   const [theirs] = await withDatabase(
     (sql) => sql`
-      SELECT g.work_id AS work, g.id AS reading, n.id AS note
-      FROM readings g
-      JOIN readers r ON r.id = g.reader_id
-      JOIN notes n ON n.reading_id = g.id
+      SELECT e.id AS entry
+      FROM entries e
+      JOIN readers r ON r.id = e.reader_id
       WHERE r.name = 'Grace'`
   )
   const before = await everything()
@@ -193,43 +183,21 @@ test("forms aimed at another reader's rows change nothing", async ({
       .locator("form")
       .filter({ has: page.getByRole("button", { name: button }) })
 
-  await page.getByText("Add a note", { exact: true }).click()
-  const add = formWith("Save note")
-  await aim(add, "readingId", theirs.reading)
-  await add.getByLabel("New note").fill("mine now")
-  await add.getByRole("button").click()
-  await expect(add.getByRole("alert")).toHaveText(
-    "That entry no longer exists."
-  )
-
   await page.getByText("Edit", { exact: true }).click()
   const details = page
     .locator("form")
     .filter({ has: page.locator("[name=title]") })
-  await aim(details, "workId", theirs.work)
+  await aim(details, "entryId", theirs.entry)
   await details.getByLabel("Title").fill("defaced")
+  await details.getByLabel("Notes").fill("defaced")
   await details.getByRole("button").click()
   await expect(details.getByRole("alert")).toHaveText(
     "That entry no longer exists."
   )
 
-  await page.getByText("Edit note", { exact: true }).click()
-  const edit = formWith("Save changes")
-  await aim(edit, "noteId", theirs.note)
-  await edit.getByLabel("Your note").fill("defaced")
-  await edit.getByRole("button").click()
-  await expect(edit.getByRole("alert")).toHaveText(
-    "That note is not yours to change."
-  )
-
-  const drop = formWith("Delete note")
-  await aim(drop, "noteId", theirs.note)
-  await drop.getByRole("button").click()
-  await expect(page.getByRole("article")).toContainText("The House is vast.")
-
   await page.getByText("Delete", { exact: true }).click()
   const remove = formWith("Delete entry")
-  await aim(remove, "workId", theirs.work)
+  await aim(remove, "entryId", theirs.entry)
   const answered = page.waitForResponse(
     (response) => response.request().method() === "POST"
   )
@@ -248,12 +216,9 @@ test("a name from before the name rule still has its page", async ({
     const [reader] = await sql`
       INSERT INTO readers (name, password_hash, is_public)
       VALUES ('Ada Lovelace', 'unset', true) RETURNING id`
-    const [work] = await sql`
-      INSERT INTO works (reader_id, title)
-      VALUES (${reader.id}, 'Frankenstein') RETURNING id`
     await sql`
-      INSERT INTO readings (work_id, reader_id, finished_on)
-      VALUES (${work.id}, ${reader.id}, '2026-01-01')`
+      INSERT INTO entries (reader_id, title, finished_on)
+      VALUES (${reader.id}, 'Frankenstein', '2026-01-01')`
   })
   const response = await page.goto("/readers/ada%20lovelace")
   expect(response?.status()).toBe(200)

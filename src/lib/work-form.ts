@@ -1,5 +1,5 @@
+import type { OwnEntry } from "./entries"
 import type { Candidate } from "./lookup/types"
-import type { LogEntry } from "./works"
 
 export const WORK_FIELDS = [
   "title",
@@ -12,6 +12,7 @@ export const WORK_FIELDS = [
   "wordCount",
   "startedOn",
   "finishedOn",
+  "notes",
 ] as const
 
 export type WorkValues = Record<(typeof WORK_FIELDS)[number], string>
@@ -39,6 +40,7 @@ export function emptyWork(): WorkValues {
     wordCount: "",
     startedOn: "",
     finishedOn: "",
+    notes: "",
   }
 }
 
@@ -51,9 +53,7 @@ export function workValues(form: FormData): WorkValues {
   return values
 }
 
-export function valuesOfEntry(
-  work: Omit<LogEntry, "workId" | "readingId">
-): WorkValues {
+export function valuesOfEntry(work: Omit<OwnEntry, "id">): WorkValues {
   return {
     title: work.title,
     creators: work.creators,
@@ -65,6 +65,7 @@ export function valuesOfEntry(
     wordCount: work.wordCount === null ? "" : String(work.wordCount),
     startedOn: work.startedOn ?? "",
     finishedOn: work.finishedOn ?? "",
+    notes: work.notes,
   }
 }
 

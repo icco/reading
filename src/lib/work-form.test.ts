@@ -32,6 +32,7 @@ describe("values of a suggestion", () => {
       wordCount: "",
       startedOn: "",
       finishedOn: "2026-12-26",
+      notes: "",
     })
   })
 
@@ -81,6 +82,7 @@ describe("work form values", () => {
       wordCount: "",
       startedOn: "",
       finishedOn: "",
+      notes: "",
     })
   })
 
@@ -112,6 +114,7 @@ describe("work form values", () => {
         wordCount: 12000,
         startedOn: null,
         finishedOn: "2025-12-31",
+        notes: "Tea.",
       })
     ).toEqual({
       ...emptyWork(),
@@ -121,6 +124,7 @@ describe("work form values", () => {
       fandom: "Earthsea",
       wordCount: "12000",
       finishedOn: "2025-12-31",
+      notes: "Tea.",
     })
   })
 })
