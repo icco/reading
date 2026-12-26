@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { setTimeout as pause } from "node:timers/promises"
 
 import { eq } from "drizzle-orm"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
@@ -188,6 +189,61 @@ describe("resetting a password", () => {
     expect(pressed.filter(Boolean)).toEqual([{ id: ada.id, name: "Ada" }])
     const winner = pressed[0] ? "a" : "b"
     expect(await hashOf("Ada")).toBe(winner)
+  })
+
+  // The two tests below hold another change to the reader open between its
+  // steps. A reset that took its locks in another order would wait for it
+  // while it waits for the reset, and the database would stop one of them.
+  function settled(reset: Promise<unknown>) {
+    return reset.then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error })
+    )
+  }
+
+  it("waits for an address being confirmed, which ends the link", async () => {
+    const ada = await addReader(db, "Ada", "old")
+    await createEmailToken(db, ada.id, "ada@example.org", now)
+    const token = await createPasswordToken(db, ada.id, now)
+    let reset: ReturnType<typeof settled> | undefined
+    // The steps of confirmEmail, in its order.
+    await db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(emailTokens)
+        .where(eq(emailTokens.readerId, ada.id))
+        .for("update")
+      reset = settled(resetPassword(db, token, "new", now))
+      await pause(300)
+      await tx
+        .update(readers)
+        .set({ email: "ada@example.org" })
+        .where(eq(readers.id, ada.id))
+      await tx.delete(emailTokens).where(eq(emailTokens.readerId, ada.id))
+      await tx.delete(passwordTokens).where(eq(passwordTokens.readerId, ada.id))
+    })
+    expect(await reset).toEqual({ value: null })
+    expect(await hashOf("Ada")).toBe("old")
+  })
+
+  it("waits for a password being changed, which ends the link", async () => {
+    const ada = await addReader(db, "Ada", "old")
+    await createEmailToken(db, ada.id, "ada@example.org", now)
+    const token = await createPasswordToken(db, ada.id, now)
+    let reset: ReturnType<typeof settled> | undefined
+    // The steps of updatePassword, in its order.
+    await db.transaction(async (tx) => {
+      await tx.delete(emailTokens).where(eq(emailTokens.readerId, ada.id))
+      reset = settled(resetPassword(db, token, "new", now))
+      await pause(300)
+      await tx.delete(passwordTokens).where(eq(passwordTokens.readerId, ada.id))
+      await tx
+        .update(readers)
+        .set({ passwordHash: "changed" })
+        .where(eq(readers.id, ada.id))
+    })
+    expect(await reset).toEqual({ value: null })
+    expect(await hashOf("Ada")).toBe("changed")
   })
 
   it("does nothing an hour later, or for an unknown, empty or too long token", async () => {
