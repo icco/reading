@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test"
 
-import { addWork, makePublic, resetDatabase, signIn } from "./helpers"
+import {
+  addWork,
+  makePublic,
+  openAddForm,
+  resetDatabase,
+  signIn,
+} from "./helpers"
 
 let book = ""
 
@@ -29,7 +35,7 @@ for (const id of ["abc", "999999", "0", "1.5", "99999999999", "1%20"]) {
 
 test("a book's page shows its details and readings", async ({ page }) => {
   await signIn(page, "Ada")
-  await page.goto("/add")
+  await openAddForm(page)
   await page.getByLabel("Title").fill("The Dispossessed")
   await page.getByLabel("Author").fill("Ursula K. Le Guin")
   await page.getByLabel("Link").fill("https://example.com/dispossessed")
@@ -61,7 +67,7 @@ test("a book's page shows its details and readings", async ({ page }) => {
 
 test("a paper and a fic show the fields of their kind", async ({ page }) => {
   await signIn(page, "Ada")
-  await page.goto("/add")
+  await openAddForm(page)
   await page.getByLabel("Kind").selectOption({ label: "Paper" })
   await page.getByLabel("Title").fill("Attention Is All You Need")
   await page.getByLabel("Venue").fill("NeurIPS 2017")
@@ -76,7 +82,7 @@ test("a paper and a fic show the fields of their kind", async ({ page }) => {
   ).toHaveAttribute("href", "https://doi.org/10.5555/3295222.3295349")
   await expect(readings(page)).toContainText(["Started Apr 1, 2026"])
 
-  await page.goto("/add")
+  await openAddForm(page)
   await page.getByLabel("Kind").selectOption({ label: "Fanfic" })
   await page.getByLabel("Title").fill("A Fic About Tea")
   await page.getByLabel("Fandom").fill("Earthsea")

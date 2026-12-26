@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test"
 import {
   addWork,
   makePublic,
+  openAddForm,
   resetDatabase,
   signIn,
   signOut,
@@ -34,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
   await addNote(page, "The House is vast.")
   await signOut(page)
   await signIn(page, "Grace")
-  await page.goto("/add")
+  await openAddForm(page)
   await page.getByLabel("Title").fill("Kindred")
   await page.getByLabel("Author").fill("Octavia E. Butler")
   await page.getByLabel("Link").fill("https://example.com/kindred")

@@ -5,6 +5,8 @@ const baseURL = `http://localhost:${port}`
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 // The sink in e2e/mail.ts listens here.
 const smtpPort = process.env.PLAYWRIGHT_SMTP_PORT || "18025"
+// The fake catalogs in e2e/catalogs.ts listen here.
+const catalogs = `http://127.0.0.1:${process.env.PLAYWRIGHT_CATALOG_PORT || "18090"}`
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,6 +33,10 @@ export default defineConfig({
       SMTP_PORT: smtpPort,
       SMTP_REQUIRE_TLS: "false",
       EMAIL_FROM: "Reading Log <reading@example.com>",
+      OPEN_LIBRARY_URL: catalogs,
+      CROSSREF_URL: catalogs,
+      OPENALEX_API_KEY: "",
+      GEMINI_API_KEY: "",
     },
   },
 })
