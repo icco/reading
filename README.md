@@ -1,6 +1,6 @@
 # reading
 
-A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader has their own log of books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public. Notes show only to their author. An account needs a confirmed email address.
+A reading log anyone can keep, built for [reading.natwelch.com](https://reading.natwelch.com). Each reader logs books, papers and fanfic, grouped by the year each was finished. A log is private until its reader makes it public, and notes show only to their author.
 
 ## Run it
 
@@ -17,21 +17,13 @@ pnpm dev
 
 Open <http://localhost:8080>. The server applies database migrations when it starts.
 
-## Readers
-
-Anyone can sign up at `/signup` with a name, an email address and a password. A name is 2 to 30 letters, digits, hyphens or underscores. The site sends a link to the address, and the reader can sign in once they have opened it and confirmed. A link works once, for 24 hours. Nobody else sees the address.
-
-A reader who forgot their password follows "Forgot your password?" on the sign-in page and types their address. The site sends a link to the address on the account, and answers the same whether or not there is one. The link works once, for one hour: it asks for a new password, ends the reader's sessions and signs nobody in.
-
-Readers change their own password and email address, and delete their own account, on the Account page. A new address takes effect once the link sent to it is confirmed.
-
 ## Using it
 
-- Your log is at `/readers/<name>`. It lists finished readings under their year, and unfinished ones under "Reading now".
-- A log starts private: its page answers 404 to everyone but you. Make it public, or private again, on the Account page.
-- To add a work, type its title on the Add page and press Enter. It is logged as finished today, and only the title is required. Notes can go in with it. Picking a suggested book or paper opens the form filled in. Books come from Open Library, and papers from Crossref (and OpenAlex with a key).
-- Click an entry in the log to see its details. On your own log you can also edit it, delete it, and keep notes on it in Markdown. Nobody else sees your notes, also when your log is public.
-- Each time you add something it is a new entry, also when the title is already in your log.
+- Sign up at `/signup` with a name, an email address and a password, then open the link the site mails you. A forgotten password is reset by email from the sign-in page.
+- Your log is at `/readers/<name>`. It starts private: its page answers 404 to everyone but you. Make it public, or private again, on the Account page.
+- To add something, type its title on the Add page and press Enter. It is logged as finished today, with any notes you typed. Picking a suggested book or paper opens the form filled in.
+- Click an entry in the log to see its details. On your own log you can edit it, delete it and keep notes on it in Markdown.
+- The Account page changes your password and email address, and deletes your account.
 
 ## Checks
 
@@ -50,37 +42,29 @@ Playwright needs a browser once: `pnpm exec playwright install chromium`.
 
 ## Deploying
 
-CI publishes `ghcr.io/icco/reading:main` from `main`. A daily job runs [semantic-release](https://semantic-release.gitbook.io), which tags the next version from the Conventional Commit titles since the last tag and writes a GitHub release for it. It commits the new version to `package.json`. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
-
-Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up and password reset each allow five attempts per address in an hour. All three take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn them into limits on everyone at once.
-
-Confirmation and reset links go out by SMTP. Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without them the site runs with sign-up and password reset closed, and a reader who has no confirmed address cannot get a link, so they cannot sign in. Set mail up before upgrading from a version without addresses.
-
-| Setting            | Purpose                                                                     |
-| ------------------ | --------------------------------------------------------------------------- |
-| `SMTP_HOST`        | The mail server                                                             |
-| `SMTP_PORT`        | 587 when unset. Port 465 is encrypted from the start                        |
-| `SMTP_USER`        | Sign-in name, when the server asks for one                                  |
-| `SMTP_PASSWORD`    | Its password                                                                |
-| `EMAIL_FROM`       | The sender, such as `Reading Log <reading@example.com>`                     |
-| `SMTP_REQUIRE_TLS` | Set to `false` only for a local test server. Otherwise STARTTLS is required |
-
-The site sends at most three messages to one address an hour, three for one reader, and sixty in all. A request for a reset link counts as a message to the address typed, whether or not it has an account. These counts are in memory too.
-
-The Add page looks works up as a reader types. Each reader gets 120 uncached lookups in ten minutes, and results stay in memory for ten minutes.
-
-| Setting            | Purpose                                                    |
-| ------------------ | ---------------------------------------------------------- |
-| `LOOKUP_CONTACT`   | An address Crossref may write to about the site's requests |
-| `OPENALEX_API_KEY` | Adds OpenAlex to the paper search                          |
-
-To build the image yourself:
+CI publishes `ghcr.io/icco/reading:main` from `main`. The container listens on port 8080, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database. To build the image yourself:
 
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
 docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t reading .
 ```
 
+| Setting            | Purpose                                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| `DATABASE_URL`     | The Postgres database. Required                                             |
+| `SMTP_HOST`        | The mail server                                                             |
+| `SMTP_PORT`        | 587 when unset. Port 465 is encrypted from the start                        |
+| `SMTP_USER`        | Sign-in name, when the server asks for one                                  |
+| `SMTP_PASSWORD`    | Its password                                                                |
+| `EMAIL_FROM`       | The sender, such as `Reading Log <reading@example.com>`                     |
+| `SMTP_REQUIRE_TLS` | Set to `false` only for a local test server. Otherwise STARTTLS is required |
+| `LOOKUP_CONTACT`   | An address Crossref may write to about the site's requests                  |
+| `OPENALEX_API_KEY` | Adds OpenAlex to the paper search                                           |
+
+- Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without it sign-up and password reset are closed, and a reader with no confirmed address cannot sign in.
+- Run it behind one reverse proxy that sets `X-Forwarded-For`. The rate limits read the client's address from the last entry of that header, and keep their counts in memory.
+- A daily job runs [semantic-release](https://semantic-release.gitbook.io): it tags the next version from the Conventional Commit titles since the last tag, writes a GitHub release and commits the version to `package.json`.
+
 ## Design
 
-[docs/design.md](docs/design.md) says how the site works and why.
+[docs/design.md](docs/design.md) says how the site works and why, with every rule and limit.
