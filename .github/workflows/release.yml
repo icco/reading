@@ -1,0 +1,32 @@
+name: Release
+on:
+  schedule:
+    - cron: 0 0 * * *
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Determine next version
+        id: versioning
+        uses: PaulHatch/semantic-version@5ae1354e589c5a67345fb2c6e65b025ff676d7c7 # v6.0.7
+        with:
+          tag_prefix: v
+          major_pattern: /^[a-z]+(\(.+\))?!:/
+          minor_pattern: /^feat(\(.+\))?:/
+          version_format: ${major}.${minor}.${patch}
+      - name: Tag and release
+        if: steps.versioning.outputs.is_tagged != 'true'
+        run: gh release create "$VERSION_TAG" --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_TAG: ${{ steps.versioning.outputs.version_tag }}
