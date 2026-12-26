@@ -174,9 +174,50 @@ describe("suggest, paid and duplicate work", () => {
       return [fic]
     })
     const moved = new AbortController()
+    const searching = suggest("fanfic", "moved on", {
+      gemini: ai,
+      signal: moved.signal,
+    })
     moved.abort()
-    await suggest("fanfic", "moved on", { gemini: ai, signal: moved.signal })
+    await searching
     expect(signals[0].aborted).toBe(false)
     expect(isCached("fanfic", "moved on")).toBe(true)
+  })
+})
+
+describe("suggest, fanfic searches in flight", () => {
+  const fic = candidate({
+    id: "web:3",
+    source: "web",
+    kind: "fanfic",
+    title: "Shared",
+  })
+
+  it("shares one running search between identical queries", async () => {
+    let finish: (found: Candidate[]) => void = () => {}
+    const ai = gemini(
+      () => new Promise<Candidate[]>((resolve) => (finish = resolve))
+    )
+    const first = suggest("fanfic", "in flight", { gemini: ai })
+    expect(isCached("fanfic", "IN FLIGHT")).toBe(true)
+    const second = suggest("fanfic", "in flight", { gemini: ai })
+    finish([fic])
+    expect(await first).toEqual([fic])
+    expect(await second).toEqual([fic])
+    expect(ai.findFanfic).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not start a search the reader already cancelled", async () => {
+    const ai = gemini(async () => [fic])
+    const cancelled = new AbortController()
+    cancelled.abort()
+    expect(
+      await suggest("fanfic", "never started", {
+        gemini: ai,
+        signal: cancelled.signal,
+      })
+    ).toEqual([])
+    expect(ai.findFanfic).not.toHaveBeenCalled()
+    expect(isCached("fanfic", "never started")).toBe(false)
   })
 })

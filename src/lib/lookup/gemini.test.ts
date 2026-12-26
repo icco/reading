@@ -73,6 +73,13 @@ describe("parseFanfic", () => {
     expect(parseFanfic({ works: "x" })).toEqual([])
   })
 
+  it("keeps at most five works", () => {
+    const works = Array.from({ length: 8 }, (_, i) =>
+      work(`https://archiveofourown.org/works/${i + 1}`)
+    )
+    expect(parseFanfic({ works })).toHaveLength(5)
+  })
+
   it("keeps one entry per work", () => {
     const fics = parseFanfic({
       works: [

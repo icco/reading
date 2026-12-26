@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai"
 import { z } from "zod"
 
+import { MAX_SUGGESTIONS } from "./rank"
 import { type Candidate, candidate, type Env } from "./types"
 
 export const LOOKUP_MODEL = "gemini-3.1-flash-lite"
@@ -43,7 +44,7 @@ export function parseFanfic(body: unknown): Candidate[] {
   const parsed = worksList.safeParse(body)
   if (!parsed.success) return []
   const seen = new Set<string>()
-  return parsed.data.works.flatMap((item) => {
+  const fics = parsed.data.works.flatMap((item) => {
     const work = fanficWork.safeParse(item)
     if (!work.success) return []
     const id = ao3Work(work.data.url)
@@ -62,6 +63,7 @@ export function parseFanfic(body: unknown): Candidate[] {
       }),
     ]
   })
+  return fics.slice(0, MAX_SUGGESTIONS)
 }
 
 const fanficJsonSchema = {
