@@ -50,7 +50,7 @@ Playwright needs a browser once: `pnpm exec playwright install chromium`.
 
 ## Deploying
 
-CI publishes `ghcr.io/icco/reading:main` from `main`. A daily job runs [semantic-release](https://semantic-release.gitbook.io), which tags the next version from the Conventional Commit titles since the last tag and writes a GitHub release for it. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
+CI publishes `ghcr.io/icco/reading:main` from `main`. A daily job runs [semantic-release](https://semantic-release.gitbook.io), which tags the next version from the Conventional Commit titles since the last tag and writes a GitHub release for it. It commits the new version to `package.json`. The container listens on port 8080, needs `DATABASE_URL`, applies migrations at startup and exits if it cannot. `/healthz` answers without touching the database.
 
 Run it behind a reverse proxy that sets `X-Forwarded-For`. Sign-in allows five failures per name and address in fifteen minutes, and sign-up and password reset each allow five attempts per address in an hour. All three take the address from the last entry of that header and keep their counts in memory, so they reset on restart. The last entry must be the client's address, as it is behind a single Caddy: a proxy chain that adds its own address after the client's would turn them into limits on everyone at once.
 
