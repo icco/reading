@@ -36,6 +36,32 @@ describe("doiUrl", () => {
     expect(doiUrl(doi)).toBe("https://doi.org/10.5555/3295222.3295349")
   })
 
+  it("does not escape a pasted link's escapes a second time", () => {
+    expect(
+      doiUrl(
+        "https://doi.org/10.1002/(SICI)1097-4571(199009)41:6%3C391::AID-ASI1%3E3.0.CO;2-9"
+      )
+    ).toBe(
+      "https://doi.org/10.1002/(SICI)1097-4571(199009)41%3A6%3C391%3A%3AAID-ASI1%3E3.0.CO%3B2-9"
+    )
+  })
+
+  it("links a pasted link and the bare DOI to the same place", () => {
+    expect(doiUrl("https://doi.org/10.1000/a%20b%3Cc%3E")).toBe(
+      doiUrl("10.1000/a b<c>")
+    )
+  })
+
+  it("keeps a percent sign in a pasted link that is no escape", () => {
+    expect(doiUrl("https://doi.org/10.1000/50%")).toBe(
+      "https://doi.org/10.1000/50%25"
+    )
+  })
+
+  it("takes a percent sign in a bare DOI as typed", () => {
+    expect(doiUrl("10.1000/a%2Fb")).toBe("https://doi.org/10.1000/a%252Fb")
+  })
+
   it("escapes characters that would break the link", () => {
     expect(doiUrl('10.1/a b"<c>?x#y')).toBe(
       "https://doi.org/10.1/a%20b%22%3Cc%3E%3Fx%23y"

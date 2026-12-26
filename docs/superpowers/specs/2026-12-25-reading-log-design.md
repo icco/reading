@@ -70,7 +70,7 @@ Signed in, a reader can:
 
 ## Rules
 
-- A work exists once. Adding a work whose kind, title and author match an existing one, ignoring case and surrounding spaces, adds the reading to the existing work.
+- A work exists once. Adding a work whose kind, title and author match an existing one, ignoring case and surrounding spaces, adds the reading to the existing work. Editing a work so that it matches another one folds it into that one: its readings and their notes move, and its details fill the other's blanks.
 - Fields: title (required), author, link. Books add ISBN. Papers add venue and DOI. Fanfic adds fandom and word count.
 - A reading belongs to one reader and one work, with an optional start date and an optional finish date. The finish date cannot be before the start date. The year is the year of the finish date.
 - A reader may only change their own readings and notes. Either reader may edit a work's details.
