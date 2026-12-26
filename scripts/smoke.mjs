@@ -49,6 +49,11 @@ try {
   assert.equal(home.headers.get("x-content-type-options"), "nosniff")
   const csp = home.headers.get("content-security-policy") || ""
   assert.match(csp, /frame-ancestors 'none'/)
+  assert.match(
+    csp,
+    /img-src 'self' data: blob: https:\/\/covers\.openlibrary\.org;/,
+    "Pages may show Open Library covers"
+  )
   const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] || ""
   assert.doesNotMatch(scriptSrc, /unsafe-inline|unsafe-eval/)
   const nonce = scriptSrc.match(/'nonce-([^']+)'/)?.[1]

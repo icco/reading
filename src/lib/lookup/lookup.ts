@@ -60,7 +60,7 @@ async function searchFanfic(
     )
     return { found, complete: true }
   } catch (error) {
-    console.error("Lookup fanfic search failed:", error)
+    if (!signal.aborted) console.error("Lookup fanfic search failed:", error)
     return { found: [], complete: false }
   }
 }

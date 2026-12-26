@@ -169,7 +169,7 @@ function jsonSource(
       if (!response.ok) throw new Error(`answered ${response.status}`)
       return parse(await response.json())
     } catch (error) {
-      console.error(`Lookup source ${name} failed:`, error)
+      if (!signal.aborted) console.error(`Lookup source ${name} failed:`, error)
       return null
     }
   }

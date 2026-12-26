@@ -210,6 +210,18 @@ describe("catalogSources", () => {
     expect(await openLibrary("dune", aborted.signal)).toBeNull()
   })
 
+  it("does not log a lookup the reader cancelled", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    logged.mockClear()
+    const cancelled = new AbortController()
+    cancelled.abort()
+    stubFetch(() => {
+      throw new DOMException("aborted", "AbortError")
+    })
+    expect(await catalogSources({})[0]("dune", cancelled.signal)).toBeNull()
+    expect(logged).not.toHaveBeenCalled()
+  })
+
   it("returns parsed candidates on success", async () => {
     stubFetch(() => Response.json(openlibrary))
     const books = await catalogSources({})[0]("dispossessed", signal())

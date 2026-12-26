@@ -118,6 +118,21 @@ describe("suggest in fanfic mode", () => {
     expect(isCached("fanfic", "broken")).toBe(false)
   })
 
+  it("does not log a search the reader cancelled", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    logged.mockClear()
+    const cancelled = new AbortController()
+    cancelled.abort()
+    const ai = gemini(async () => {
+      throw new DOMException("aborted", "AbortError")
+    })
+    await suggest("fanfic", "cancelled", {
+      gemini: ai,
+      signal: cancelled.signal,
+    })
+    expect(logged).not.toHaveBeenCalled()
+  })
+
   it("caches apart from catalog mode", async () => {
     await suggest("fanfic", "two modes", { gemini: gemini(async () => [fic]) })
     expect(isCached("fanfic", "two modes")).toBe(true)

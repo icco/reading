@@ -112,7 +112,7 @@ test("a query with no match says so and still offers None of these", async ({
   page,
 }) => {
   await box(page).fill("nothing anywhere")
-  await expect(page.getByRole("listbox")).toContainText("No matches")
+  await expect(page.getByRole("status")).toHaveText("No matches")
   await expect(
     page.getByRole("option", { name: "None of these" })
   ).toBeVisible()
