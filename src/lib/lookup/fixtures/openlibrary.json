@@ -2,9 +2,7 @@
   "numFound": 607,
   "docs": [
     {
-      "author_name": [
-        "Ursula K. Le Guin"
-      ],
+      "author_name": ["Ursula K. Le Guin"],
       "cover_i": 6979680,
       "first_publish_year": 1974,
       "isbn": [
@@ -19,9 +17,7 @@
       "title": "The Dispossessed"
     },
     {
-      "author_name": [
-        "Ursula K. Le Guin"
-      ],
+      "author_name": ["Ursula K. Le Guin"],
       "cover_i": 26458,
       "first_publish_year": 1971,
       "isbn": [
@@ -36,9 +32,7 @@
       "title": "The Lathe of Heaven"
     },
     {
-      "author_name": [
-        "Laura Restrepo"
-      ],
+      "author_name": ["Laura Restrepo"],
       "cover_i": 4916206,
       "first_publish_year": 2001,
       "isbn": [

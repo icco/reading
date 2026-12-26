@@ -4,9 +4,7 @@
     "items": [
       {
         "DOI": "10.1007/978-3-031-84300-6_13",
-        "title": [
-          "Is Attention All You Need?"
-        ],
+        "title": ["Is Attention All You Need?"],
         "author": [
           {
             "ORCID": "https://orcid.org/0000-0001-5519-842X",
@@ -23,15 +21,9 @@
             ]
           }
         ],
-        "container-title": [
-          "From Human Attention to Computational Attention"
-        ],
+        "container-title": ["From Human Attention to Computational Attention"],
         "issued": {
-          "date-parts": [
-            [
-              2025
-            ]
-          ]
+          "date-parts": [[2025]]
         },
         "URL": "https://doi.org/10.1007/978-3-031-84300-6_13",
         "type": "book-chapter"
@@ -58,20 +50,14 @@
           }
         ],
         "issued": {
-          "date-parts": [
-            [
-              2024
-            ]
-          ]
+          "date-parts": [[2024]]
         },
         "URL": "https://doi.org/10.2139/ssrn.4993784",
         "type": "posted-content"
       },
       {
         "DOI": "10.5040/9781350101272.00000005",
-        "title": [
-          "All You Need Is LSD"
-        ],
+        "title": ["All You Need Is LSD"],
         "author": [
           {
             "given": "Leo",
@@ -86,15 +72,9 @@
             ]
           }
         ],
-        "container-title": [
-          "All You Need Is LSD"
-        ],
+        "container-title": ["All You Need Is LSD"],
         "issued": {
-          "date-parts": [
-            [
-              2018
-            ]
-          ]
+          "date-parts": [[2018]]
         },
         "URL": "https://doi.org/10.5040/9781350101272.00000005",
         "type": "other"

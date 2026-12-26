@@ -171,7 +171,9 @@ describe("catalogSources", () => {
       OPENALEX_API_KEY: "secret",
       LOOKUP_CONTACT: "reading@example.com",
     }
-    await Promise.all(catalogSources(env).map((source) => source("dune", signal())))
+    await Promise.all(
+      catalogSources(env).map((source) => source("dune", signal()))
+    )
     const [ol, cr, oa] = urls
     expect(ol.pathname).toBe("/ol/search.json")
     expect(ol.searchParams.get("q")).toBe("dune")
