@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { EMAIL_RULE, parseEmailAddress } from "./email-address"
 import type { Kind } from "./kinds"
 import { isValidName, NAME_RULE } from "./names"
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password"
@@ -188,6 +189,17 @@ export function parseDates(form: FormData): Parsed<ReadingDates> {
 
 export function parseNote(form: FormData): Parsed<string> {
   return result(noteSchema.safeParse(text(form, "body")))
+}
+
+// Taken as typed, so an address with a control character is refused, not mended.
+export function parseEmailField(
+  form: FormData,
+  field = "email"
+): Parsed<string> {
+  const address = parseEmailAddress(form.get(field))
+  return address === null
+    ? { ok: false, error: EMAIL_RULE }
+    : { ok: true, value: address }
 }
 
 // The cheap checks on a sign-up. The password is taken as typed.

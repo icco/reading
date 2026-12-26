@@ -71,6 +71,18 @@ export async function createReader(
   return reader ?? null
 }
 
+// Null until the reader has confirmed an address.
+export async function findReaderEmail(
+  db: Db,
+  readerId: number
+): Promise<string | null> {
+  const [reader] = await db
+    .select({ email: readers.email })
+    .from(readers)
+    .where(eq(readers.id, readerId))
+  return reader?.email ?? null
+}
+
 export async function setPublic(
   db: Db,
   readerId: number,

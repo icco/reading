@@ -3,8 +3,10 @@ import { spawn } from "node:child_process"
 import { eq, sql } from "drizzle-orm"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { readers, sessions } from "../src/lib/db/schema"
+import { emailTokens, readers, sessions } from "../src/lib/db/schema"
 import { addReader, makePublic, resetDb, testDb } from "../src/lib/db/testing"
+import { EMAIL_RULE } from "../src/lib/email-address"
+import { createEmailToken } from "../src/lib/email-tokens"
 import { NAME_RULE } from "../src/lib/names"
 import { verifyPassword } from "../src/lib/password"
 
@@ -12,6 +14,7 @@ const db = testDb()
 const script = "scripts/set-password.ts"
 const first = "correct horse battery"
 const second = "staple staple staple"
+const address = "ada@example.com"
 
 beforeEach(() => resetDb(db))
 afterAll(() => db.$client.end())
@@ -79,11 +82,12 @@ function setPassword(
 }
 
 describe("set-password", () => {
-  it("creates a reader whose password verifies", async () => {
-    const result = await setPassword(["Ada"], first)
+  it("creates a reader whose password verifies, with a confirmed address", async () => {
+    const result = await setPassword(["Ada", " Ada@Example.com "], first)
     expect(result).toEqual({ code: 0, stdout: "Created Ada\n", stderr: "" })
     const [ada] = await db.select().from(readers)
     expect(ada.name).toBe("Ada")
+    expect(ada.email).toBe("Ada@Example.com")
     expect(ada.isPublic).toBe(false)
     expect(await verifyPassword(first, ada.passwordHash)).toBe(true)
   })
@@ -91,7 +95,7 @@ describe("set-password", () => {
   it.each(["Ada Lovelace", "a", "A".repeat(31), "ada.l", "ada/l"])(
     "refuses to create a reader named %j",
     async (name) => {
-      const result = await setPassword([name], first)
+      const result = await setPassword([name, address], first)
       expect(result).toEqual({ code: 1, stdout: "", stderr: `${NAME_RULE}\n` })
       expect(await db.select().from(readers)).toEqual([])
     }
@@ -111,8 +115,75 @@ describe("set-password", () => {
     expect(reader.isPublic).toBe(true)
   })
 
+  it("needs an address to create a reader", async () => {
+    const result = await setPassword(["Mary"], first)
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "Give an address to create a reader: set-password <name> <email>\n",
+    })
+    expect(await db.select().from(readers)).toEqual([])
+  })
+
+  it.each(["ada", "ada@example", "ada@example.com,eve@example.com"])(
+    "refuses the address %j",
+    async (email) => {
+      const result = await setPassword(["Ada", email], first)
+      expect(result).toEqual({ code: 1, stdout: "", stderr: `${EMAIL_RULE}\n` })
+      expect(await db.select().from(readers)).toEqual([])
+    }
+  )
+
+  it("replaces an address and removes the reader's links", async () => {
+    const ada = await addReader(db, "Ada")
+    await createEmailToken(db, ada.id, "ada@example.net")
+    const result = await setPassword(["Ada", "ada@example.org"], second)
+    expect(result).toEqual({ code: 0, stdout: "Updated Ada\n", stderr: "" })
+    const [updated] = await db.select().from(readers)
+    expect(updated.email).toBe("ada@example.org")
+    expect(await verifyPassword(second, updated.passwordHash)).toBe(true)
+    expect(await db.select().from(emailTokens)).toEqual([])
+  })
+
+  it("leaves a pending link alone when no address is given", async () => {
+    const ada = await addReader(db, "Ada")
+    await createEmailToken(db, ada.id, "ada@example.net")
+    await setPassword(["Ada"], second)
+    const [updated] = await db.select().from(readers)
+    expect(updated.email).toBe(address)
+    expect(await db.select().from(emailTokens)).toHaveLength(1)
+  })
+
+  it("refuses an address another reader has, for a reader who exists", async () => {
+    await addReader(db, "Ada")
+    await addReader(db, "Grace")
+    const result = await setPassword(["Grace", "ADA@example.com"], second)
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "That address belongs to another reader. Nothing was changed.\n",
+    })
+    const rows = await db.select().from(readers).orderBy(readers.name)
+    expect(rows.map((row) => [row.name, row.passwordHash, row.email])).toEqual([
+      ["Ada", "unset", address],
+      ["Grace", "unset", "grace@example.com"],
+    ])
+  })
+
+  it("refuses an address another reader has, for a new reader", async () => {
+    await addReader(db, "Ada")
+    const result = await setPassword(["Mary", address], second)
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "That address belongs to another reader. Nothing was changed.\n",
+    })
+    expect(await db.select().from(readers)).toHaveLength(1)
+  })
+
   it("replaces the password and ends the reader's sessions", async () => {
-    await setPassword(["Ada"], first)
+    await setPassword(["Ada", address], first)
     const [ada] = await db.select().from(readers)
     await db.insert(sessions).values({
       tokenHash: "abc",
@@ -124,13 +195,14 @@ describe("set-password", () => {
     const [updated] = await db.select().from(readers)
     expect(await verifyPassword(second, updated.passwordHash)).toBe(true)
     expect(await verifyPassword(first, updated.passwordHash)).toBe(false)
+    expect(updated.email).toBe(address)
     expect(await db.select().from(sessions)).toEqual([])
   })
 
   it("leaves alone a reader who took the name while the password was typed", async () => {
     const result = await run(
       process.execPath,
-      [script, "Ada"],
+      [script, "Ada", "ada@example.org"],
       async (write) => {
         await lookedUp()
         const theirs = await addReader(db, "ada", "theirs")
@@ -179,14 +251,14 @@ describe("set-password", () => {
   })
 
   it("finds a reader whatever the case of the name", async () => {
-    await setPassword(["Ada"], first)
+    await setPassword(["Ada", address], first)
     const result = await setPassword(["  ADA "], second)
     expect(result.stdout).toBe("Updated Ada\n")
     expect(await db.select().from(readers)).toHaveLength(1)
   })
 
   it("refuses a password of eleven characters", async () => {
-    await setPassword(["Ada"], first)
+    await setPassword(["Ada", address], first)
     const result = await setPassword(["Ada"], "elevenchars")
     expect(result.code).toBe(1)
     expect(result.stderr).toContain("at least 12 characters")
@@ -195,7 +267,7 @@ describe("set-password", () => {
   })
 
   it("refuses a password longer than the site accepts", async () => {
-    const result = await setPassword(["Ada"], "a".repeat(1001))
+    const result = await setPassword(["Ada", address], "a".repeat(1001))
     expect(result.code).toBe(1)
     expect(result.stderr).toContain("at most 1000 characters")
     expect(await db.select().from(readers)).toEqual([])
@@ -203,7 +275,7 @@ describe("set-password", () => {
 
   it("takes a password of exactly the longest length", async () => {
     const longest = "a".repeat(1000)
-    const result = await setPassword(["Ada"], longest)
+    const result = await setPassword(["Ada", address], longest)
     expect(result.code).toBe(0)
     const [ada] = await db.select().from(readers)
     expect(await verifyPassword(longest, ada.passwordHash)).toBe(true)
@@ -212,7 +284,7 @@ describe("set-password", () => {
   it("refuses to run without a name", async () => {
     const result = await setPassword([], first)
     expect(result.code).toBe(1)
-    expect(result.stderr).toContain("Usage: set-password <name>")
+    expect(result.stderr).toContain("Usage: set-password <name> [email]")
     expect(await db.select().from(readers)).toEqual([])
   })
 
@@ -232,7 +304,7 @@ describe("set-password", () => {
       let timer: NodeJS.Timeout | undefined
       const result = await run(
         "script",
-        ["-qec", `${process.execPath} ${script} Ada`, "/dev/null"],
+        ["-qec", `${process.execPath} ${script} Ada ${address}`, "/dev/null"],
         (write, output) => {
           timer = setInterval(() => {
             if (!output().includes("Password for Ada:")) return

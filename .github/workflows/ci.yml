@@ -89,7 +89,7 @@ jobs:
       - name: Run the operator commands in the image
         shell: bash
         run: |
-          printf 'correct horse battery\n' | docker exec -i reading node set-password.mjs Ada | grep -Fx 'Created Ada'
+          printf 'correct horse battery\n' | docker exec -i reading node set-password.mjs Ada ada@example.com | grep -Fx 'Created Ada'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/readers/ada)" = 404
           docker exec reading node delete-reader.mjs ada | grep -Fx 'Deleted Ada: 0 works, 0 readings, 0 notes'
       - name: Show the image's log

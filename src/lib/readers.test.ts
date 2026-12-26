@@ -1,12 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { notes, readers, readings, works } from "./db/schema"
-import { addReader, makePublic, resetDb, testDb } from "./db/testing"
+import {
+  addReader,
+  addUnconfirmedReader,
+  makePublic,
+  resetDb,
+  testDb,
+} from "./db/testing"
 import { addNote } from "./notes"
 import {
   createReader,
   deleteReader,
   findReaderByName,
+  findReaderEmail,
   getReaderPage,
   readerPath,
   setPublic,
@@ -60,6 +67,16 @@ describe("readers", () => {
     expect((await findReaderByName(db, "Ada"))?.passwordHash).toBe("new")
     expect((await findReaderByName(db, "Grace"))?.passwordHash).toBe("hers")
     expect(grace.name).toBe("Grace")
+  })
+})
+
+describe("a reader's address", () => {
+  it("is theirs to look up", async () => {
+    const ada = await addReader(db, "Ada")
+    const mary = await addUnconfirmedReader(db, "Mary")
+    expect(await findReaderEmail(db, ada.id)).toBe("ada@example.com")
+    expect(await findReaderEmail(db, mary.id)).toBeNull()
+    expect(await findReaderEmail(db, 999)).toBeNull()
   })
 })
 

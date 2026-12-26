@@ -26,11 +26,30 @@ export const readers = pgTable(
     passwordHash: text("password_hash").notNull(),
     // Whether anyone but the reader may see their log.
     isPublic: boolean("is_public").notNull().default(false),
+    // Only an address the reader confirmed. Without one they cannot sign in.
+    email: text(),
     createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex("readers_name_lower_idx").on(sql`lower(${table.name})`),
+    uniqueIndex("readers_email_lower_idx").on(sql`lower(${table.email})`),
   ]
+)
+
+// A link sent to an address, which becomes the reader's when the link is used.
+export const emailTokens = pgTable(
+  "email_tokens",
+  {
+    id: id(),
+    readerId: integer("reader_id")
+      .notNull()
+      .references(() => readers.id, { onDelete: "cascade" }),
+    email: text().notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("email_tokens_reader_id_idx").on(table.readerId)]
 )
 
 export const sessions = pgTable(

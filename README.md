@@ -24,7 +24,7 @@ Anyone can sign up at `/signup` with a name and a password. A name is 2 to 30 le
 node scripts/set-password.ts Ada
 ```
 
-It asks for a password of at least 12 characters and needs `DATABASE_URL`. It also creates the reader when the name is free. To remove a reader with everything they own:
+It asks for a password of at least 12 characters and needs `DATABASE_URL`. Add an address, as in `node scripts/set-password.ts Ada ada@example.com`, to set the reader's email as confirmed. With an address it also creates the reader when the name is free. To remove a reader with everything they own:
 
 ```sh
 node scripts/delete-reader.ts Ada
