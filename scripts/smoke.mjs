@@ -146,6 +146,10 @@ try {
   const lookup = await fetch(`${base}/add/lookup?q=dune`)
   assert.equal(lookup.status, 401, "A lookup needs a signed-in reader")
   assert.equal(lookup.headers.get("cache-control"), "private, no-store")
+  const crossSite = await fetch(`${base}/add/lookup?q=dune`, {
+    headers: { "Sec-Fetch-Site": "cross-site" },
+  })
+  assert.equal(crossSite.status, 403, "Another site cannot start a lookup")
   assert.equal(health.headers.get("cache-control"), "no-store")
   const robots = await fetch(`${base}/robots.txt`)
   assert.equal(robots.status, 200)
