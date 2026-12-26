@@ -52,6 +52,19 @@ export const emailTokens = pgTable(
   (table) => [index("email_tokens_reader_id_idx").on(table.readerId)]
 )
 
+// A link mailed to a reader's address, which lets its holder choose a new
+// password. One row per reader, so a new link replaces the one before.
+export const passwordTokens = pgTable("password_tokens", {
+  id: id(),
+  readerId: integer("reader_id")
+    .notNull()
+    .unique()
+    .references(() => readers.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+})
+
 export const sessions = pgTable(
   "sessions",
   {

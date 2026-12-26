@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { emailTokens, readers } from "./db/schema"
+import { emailTokens, passwordTokens, readers } from "./db/schema"
 
 export interface Reader {
   id: number
@@ -71,6 +71,21 @@ export async function createReader(
   return reader ?? null
 }
 
+// The reader who confirmed this address, whatever its case. An address still
+// waiting to be confirmed finds nobody.
+export async function findReaderByEmail(
+  db: Db,
+  email: string
+): Promise<(Reader & { email: string }) | null> {
+  const trimmed = email.trim()
+  if (!trimmed || trimmed.includes("\u0000")) return null
+  const [reader] = await db
+    .select({ id: readers.id, name: readers.name, email: readers.email })
+    .from(readers)
+    .where(sql`lower(${readers.email}) = lower(${trimmed})`)
+  return reader?.email ? { ...reader, email: reader.email } : null
+}
+
 // Null until the reader has confirmed an address.
 export async function findReaderEmail(
   db: Db,
@@ -101,8 +116,9 @@ export async function deleteReader(db: Db, readerId: number): Promise<boolean> {
   return deleted.length > 0
 }
 
-// A link waiting to be confirmed goes too: whoever asked for it knew the old
-// password. The link is removed first, the order confirmEmail locks in.
+// A link waiting to be used goes too, to confirm an address or to reset the
+// password: whoever asked for it knew the old password or held the mailbox
+// before. The links are removed first, the order confirmEmail locks in.
 export async function updatePassword(
   db: Db,
   readerId: number,
@@ -110,6 +126,7 @@ export async function updatePassword(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(emailTokens).where(eq(emailTokens.readerId, readerId))
+    await tx.delete(passwordTokens).where(eq(passwordTokens.readerId, readerId))
     await tx
       .update(readers)
       .set({ passwordHash })

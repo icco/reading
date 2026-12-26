@@ -1,5 +1,7 @@
 # Email verification design
 
+The [password reset design](2026-12-26-password-reset-design.md) replaces what this document says about a forgotten password and the operator command `set-password`: readers reset their own password by email, and the command is gone.
+
 ## Intent
 
 Every account on reading.natwelch.com has an email address its reader has confirmed. Open sign-up becomes accountable, and each account can be reached. This design adds to the [sign-up design](2026-12-26-sign-up-design.md) and replaces its non-goal "Email addresses".

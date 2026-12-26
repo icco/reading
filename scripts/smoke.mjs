@@ -184,18 +184,54 @@ try {
       "no-referrer"
     )
   }
+  const forgot = await fetch(`${base}/login/forgot`)
+  assert.equal(forgot.status, 200)
+  const forgotDocument = new JSDOM(await forgot.text()).window.document
+  assert.match(
+    forgotDocument.querySelector("main").textContent,
+    /Password reset is not available for now/,
+    "Password reset is closed without mail settings"
+  )
+  assert.equal(forgotDocument.querySelector("main form"), null)
+  assert.equal(
+    forgotDocument
+      .querySelector('meta[name="robots"]')
+      ?.getAttribute("content"),
+    "noindex"
+  )
+  for (const path of ["/reset", "/reset?token=nope", "/reset?token="]) {
+    const dead = await fetch(new URL(path, base))
+    assert.equal(dead.status, 200)
+    const deadDocument = new JSDOM(await dead.text()).window.document
+    assert.match(
+      deadDocument.querySelector("main").textContent,
+      /This link no longer works/,
+      `${path} says its link no longer works`
+    )
+    assert.equal(deadDocument.querySelector("main form"), null)
+    assert.equal(
+      deadDocument
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content"),
+      "noindex"
+    )
+    assert.equal(
+      deadDocument
+        .querySelector('meta[name="referrer"]')
+        ?.getAttribute("content"),
+      "no-referrer"
+    )
+  }
   if (!external) {
-    // The image ships these bundles; they must load without the repository around them.
-    for (const command of ["set-password", "delete-reader"]) {
-      const cli = spawnSync(process.execPath, [
-        `.next/standalone/${command}.mjs`,
-      ])
-      assert.equal(cli.status, 1, `${command} exits 1 without a name`)
-      assert.ok(
-        String(cli.stderr).startsWith(`Usage: ${command} <name>`),
-        `${command} prints its usage`
-      )
-    }
+    // The image ships this bundle; it must load without the repository around it.
+    const cli = spawnSync(process.execPath, [
+      ".next/standalone/delete-reader.mjs",
+    ])
+    assert.equal(cli.status, 1, "delete-reader exits 1 without a name")
+    assert.ok(
+      String(cli.stderr).startsWith("Usage: delete-reader <name>"),
+      "delete-reader prints its usage"
+    )
   }
   console.log("Production smoke checks passed.")
 } finally {

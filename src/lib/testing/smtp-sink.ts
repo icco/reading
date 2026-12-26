@@ -17,6 +17,9 @@ export interface Sink {
   // From now on this recipient is refused, as a server does for a mailbox it
   // does not have. The reply names the address, as real servers do.
   refuse(address: string): void
+  // From now on a message is held this long before it is accepted, as a slow
+  // mail server does. Zero turns it off.
+  delay(ms: number): void
   stop(): Promise<void>
   start(): Promise<void>
 }
@@ -28,6 +31,7 @@ const POLL_MS = 25
 export async function startSink(port = 0): Promise<Sink> {
   const unread: Received[] = []
   const refused = new Set<string>()
+  let held = 0
   let received = 0
   let server: SMTPServer | null = null
   let bound = port
@@ -48,16 +52,18 @@ export async function startSink(port = 0): Promise<Sink> {
       },
       onData(stream, session, done) {
         simpleParser(stream).then((mail) => {
-          for (const recipient of session.envelope.rcptTo) {
-            unread.push({
-              to: recipient.address,
-              from: mail.from?.text ?? "",
-              subject: mail.subject ?? "",
-              text: mail.text ?? "",
-            })
-            received += 1
-          }
-          done()
+          setTimeout(() => {
+            for (const recipient of session.envelope.rcptTo) {
+              unread.push({
+                to: recipient.address,
+                from: mail.from?.text ?? "",
+                subject: mail.subject ?? "",
+                text: mail.text ?? "",
+              })
+              received += 1
+            }
+            done()
+          }, held)
         }, done)
       },
     })
@@ -91,6 +97,9 @@ export async function startSink(port = 0): Promise<Sink> {
     count: () => received,
     refuse(address) {
       refused.add(address.toLowerCase())
+    },
+    delay(ms) {
+      held = ms
     },
     stop() {
       const running = server

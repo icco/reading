@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process"
-
 import { expect, type Page } from "@playwright/test"
 import postgres from "postgres"
+
+import { hashPassword } from "../src/lib/password"
 
 export const passwords = {
   Ada: "correct horse battery",
@@ -23,24 +23,24 @@ export async function withDatabase<T>(
   }
 }
 
-// Empties the database and creates the readers with the command the image
-// ships. Each has the confirmed address <name>@example.com. Ids are not
-// started over, because the mail limit per reader counts by id.
+// A reader who can sign in, with the confirmed address <name>@example.com.
+// Written straight to the database, so it sends no mail.
+export async function addReader(name: string, password: string): Promise<void> {
+  const hash = await hashPassword(password)
+  const email = `${name.toLowerCase()}@example.com`
+  await withDatabase(
+    (sql) => sql`
+      INSERT INTO readers (name, password_hash, email)
+      VALUES (${name}, ${hash}, ${email})`
+  )
+}
+
+// Empties the database and creates the readers. Ids are not started over,
+// because the mail limit per reader counts by id.
 export async function resetDatabase(): Promise<void> {
   await withDatabase((sql) => sql`TRUNCATE readers, works CASCADE`)
   for (const [name, password] of Object.entries(passwords)) {
-    execFileSync(
-      process.execPath,
-      [
-        ".next/standalone/set-password.mjs",
-        name,
-        `${name.toLowerCase()}@example.com`,
-      ],
-      {
-        input: `${password}\n`,
-        stdio: ["pipe", "ignore", "inherit"],
-      }
-    )
+    await addReader(name, password)
   }
 }
 
