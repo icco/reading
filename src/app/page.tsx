@@ -11,7 +11,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } }
 const features = [
   {
     title: "Add in one line",
-    body: "Type a title and press Enter, and it is logged as finished today. Suggestions from Open Library and Crossref fill in the author and the ISBN or DOI when you pick one.",
+    body: "Type a title and press Enter, and it is logged as finished today. Pick a suggestion from Open Library or Crossref and it fills in what the catalog knows, such as the author and the ISBN or DOI.",
   },
   {
     title: "A list by year",

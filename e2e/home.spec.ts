@@ -12,6 +12,12 @@ test("the home page tells a visitor what the site is", async ({ page }) => {
     "Notes for yourself",
     "Private until you say so",
   ])
+  await expect(main.getByRole("definition")).toContainText([
+    "Open Library",
+    "grouped by year",
+    "Markdown",
+    "visible only to you",
+  ])
   await expect(main.getByRole("link", { name: "Sign up" })).toHaveAttribute(
     "href",
     "/signup"
