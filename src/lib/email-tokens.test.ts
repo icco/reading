@@ -12,6 +12,7 @@ import {
   findEmailToken,
   releaseStaleName,
 } from "./email-tokens"
+import { createPasswordToken, findPasswordToken } from "./password-tokens"
 import { deleteReader, findReaderEmail } from "./readers"
 import { addWorkWithReading } from "./works"
 
@@ -134,6 +135,17 @@ describe("confirming", () => {
       ok: false,
       reason: "invalid",
     })
+  })
+
+  it("removes the reader's reset link, which was mailed to the address before", async () => {
+    const ada = await addReader(db, "Ada")
+    const grace = await addReader(db, "Grace")
+    const adas = await createPasswordToken(db, ada.id, now)
+    const graces = await createPasswordToken(db, grace.id, now)
+    const token = await createEmailToken(db, ada.id, "ada@example.org", now)
+    await confirmEmail(db, token, now)
+    expect(await findPasswordToken(db, adas, now)).toBeNull()
+    expect(await findPasswordToken(db, graces, now)).not.toBeNull()
   })
 
   it("replaces an address the reader already had", async () => {
