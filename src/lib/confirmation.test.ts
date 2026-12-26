@@ -1,3 +1,5 @@
+import { inspect } from "node:util"
+
 import {
   afterAll,
   afterEach,
@@ -40,6 +42,18 @@ afterEach(async () => {
   await sink.stop()
 })
 afterAll(() => db.$client.end())
+
+// What console.error prints, with everything an error object carries.
+function printed(calls: unknown[][]): string {
+  return calls
+    .flat()
+    .map((part) =>
+      typeof part === "string"
+        ? part
+        : inspect(part, { depth: 8, showHidden: true })
+    )
+    .join(" ")
+}
 
 function tokenIn(text: string): string {
   const token = /\/confirm\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1]
@@ -116,10 +130,35 @@ describe("sending a confirmation", () => {
       await sendConfirmation(db, mary, "mary@example.com", settings, now)
     ).toBe("failed")
     expect(logged).toHaveBeenCalledTimes(1)
-    const said = logged.mock.calls[0]
-      .map((part) => (part instanceof Error ? part.message : String(part)))
-      .join(" ")
-    expect(said).toContain("reader 1")
+    const said = printed(logged.mock.calls)
+    expect(said).toContain(`reader ${mary.id}`)
+    expect(said).toContain("ECONNREFUSED")
     expect(said).not.toContain("mary@example.com")
+  })
+
+  it("keeps the address out of the log when the server names it in a refusal", async () => {
+    const mary = await addUnconfirmedReader(db, "Mary")
+    sink.refuse("mary@example.com")
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    expect(
+      await sendConfirmation(db, mary, "mary@example.com", settings, now)
+    ).toBe("failed")
+    expect(logged).toHaveBeenCalledTimes(1)
+    const said = printed(logged.mock.calls)
+    expect(said).toContain(`reader ${mary.id}`)
+    expect(said).toContain("550")
+    expect(said).toContain("RCPT TO")
+    expect(said).not.toMatch(/mary@example\.com/i)
+    expect(sink.count()).toBe(0)
+  })
+
+  it("leaves no link behind for a message that could not be sent", async () => {
+    const mary = await addUnconfirmedReader(db, "Mary")
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    sink.refuse("mary@example.org")
+    expect(
+      await sendConfirmation(db, mary, "mary@example.org", settings, now)
+    ).toBe("failed")
+    expect(await db.select().from(emailTokens)).toEqual([])
   })
 })

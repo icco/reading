@@ -14,6 +14,9 @@ export interface Sink {
   port: number
   next(to: string, timeoutMs?: number): Promise<Received>
   count(): number
+  // From now on this recipient is refused, as a server does for a mailbox it
+  // does not have. The reply names the address, as real servers do.
+  refuse(address: string): void
   stop(): Promise<void>
   start(): Promise<void>
 }
@@ -24,6 +27,7 @@ const POLL_MS = 25
 // STARTTLS, and keeps what it was sent.
 export async function startSink(port = 0): Promise<Sink> {
   const unread: Received[] = []
+  const refused = new Set<string>()
   let received = 0
   let server: SMTPServer | null = null
   let bound = port
@@ -33,6 +37,15 @@ export async function startSink(port = 0): Promise<Sink> {
       authOptional: true,
       disabledCommands: ["AUTH", "STARTTLS"],
       logger: false,
+      onRcptTo(address, _session, done) {
+        if (!refused.has(address.address.toLowerCase())) return done()
+        done(
+          Object.assign(
+            new Error(`5.1.1 <${address.address}>: Recipient address rejected`),
+            { responseCode: 550 }
+          )
+        )
+      },
       onData(stream, session, done) {
         simpleParser(stream).then((mail) => {
           for (const recipient of session.envelope.rcptTo) {
@@ -76,6 +89,9 @@ export async function startSink(port = 0): Promise<Sink> {
       }
     },
     count: () => received,
+    refuse(address) {
+      refused.add(address.toLowerCase())
+    },
     stop() {
       const running = server
       server = null

@@ -7,6 +7,7 @@ import { addReader, addUnconfirmedReader, resetDb, testDb } from "./db/testing"
 import {
   confirmEmail,
   createEmailToken,
+  deleteEmailToken,
   EMAIL_LINK_HOURS,
   findEmailToken,
   releaseStaleName,
@@ -82,6 +83,21 @@ describe("a link", () => {
       reason: "invalid",
     })
     expect(await findReaderEmail(db, mary.id)).toBeNull()
+  })
+})
+
+describe("a link that was never sent", () => {
+  it("is withdrawn, and another reader's link stays", async () => {
+    const mary = await addUnconfirmedReader(db, "Mary")
+    const joan = await addUnconfirmedReader(db, "Joan")
+    const marys = await createEmailToken(db, mary.id, "mary@example.com", now)
+    const joans = await createEmailToken(db, joan.id, "joan@example.com", now)
+    await deleteEmailToken(db, marys)
+    expect(await findEmailToken(db, marys, now)).toBeNull()
+    expect(await findEmailToken(db, joans, now)).not.toBeNull()
+    await deleteEmailToken(db, "no such link")
+    await deleteEmailToken(db, "")
+    expect(await db.select().from(emailTokens)).toHaveLength(1)
   })
 })
 

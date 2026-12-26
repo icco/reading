@@ -54,6 +54,13 @@ export async function createEmailToken(
   return token
 }
 
+// Withdraws a link whose message never left. Kept, it would run out and let
+// releaseStaleName remove an account that was never sent anything.
+export async function deleteEmailToken(db: Db, token: string): Promise<void> {
+  if (!usable(token)) return
+  await db.delete(emailTokens).where(eq(emailTokens.tokenHash, digest(token)))
+}
+
 // Looks a link up without using it, so a page can be shown for it.
 export async function findEmailToken(
   db: Db,
