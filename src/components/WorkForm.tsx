@@ -6,6 +6,7 @@ import type { WorkFormAction, WorkValues } from "@/lib/work-form"
 
 import { DateFields } from "./DateFields"
 import { Field } from "./Field"
+import { NotesField } from "./NotesField"
 import { SubmitButton } from "./SubmitButton"
 
 export function WorkForm({
@@ -13,21 +14,21 @@ export function WorkForm({
   initial,
   submitLabel,
   entryId,
+  summary,
 }: {
   action: WorkFormAction
   initial: WorkValues
   submitLabel: string
   // The entry to change, when there already is one.
   entryId?: number
+  // Folds every field but the notes away under this label.
+  summary?: string
 }) {
   const [state, formAction] = useActionState(action, {})
   // React resets the form after the action; these bring back what was typed.
   const values = state.values ?? initial
-  return (
-    <form action={formAction} className="mt-6 flex flex-col gap-4">
-      {entryId !== undefined && (
-        <input type="hidden" name="entryId" value={entryId} />
-      )}
+  const fields = (
+    <>
       <Field label="Title">
         <input
           name="title"
@@ -98,15 +99,25 @@ export function WorkForm({
         </Field>
       </div>
       <DateFields startedOn={values.startedOn} finishedOn={values.finishedOn} />
-      <Field label="Notes" hint="Markdown works. Only you can see your notes.">
-        <textarea
-          name="notes"
-          maxLength={20000}
-          rows={4}
-          defaultValue={values.notes}
-          className="textarea w-full"
-        />
-      </Field>
+    </>
+  )
+  return (
+    <form
+      action={formAction}
+      className={`flex flex-col gap-4 ${summary ? "" : "mt-6"}`}
+    >
+      {entryId !== undefined && (
+        <input type="hidden" name="entryId" value={entryId} />
+      )}
+      {summary ? (
+        <details>
+          <summary className="cursor-pointer">{summary}</summary>
+          <div className="mt-4 flex flex-col gap-4">{fields}</div>
+        </details>
+      ) : (
+        fields
+      )}
+      <NotesField defaultValue={values.notes} />
       <p role="alert" className="text-sm text-error empty:hidden">
         {state.error}
       </p>

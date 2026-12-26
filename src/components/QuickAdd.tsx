@@ -1,5 +1,6 @@
 "use client"
 
+import { Loading } from "@icco/react-common/Loading"
 import {
   type KeyboardEvent,
   useActionState,
@@ -12,6 +13,7 @@ import { localDay } from "@/lib/format"
 import type { Candidate } from "@/lib/lookup/types"
 import type { WorkFormAction, WorkFormState } from "@/lib/work-form"
 
+import { NotesField } from "./NotesField"
 import { SubmitButton } from "./SubmitButton"
 
 interface Found {
@@ -48,8 +50,8 @@ export function QuickAdd({
   onDetails,
 }: {
   action: WorkFormAction
-  onPick(candidate: Candidate): void
-  onDetails(title: string): void
+  onPick(candidate: Candidate, notes: string): void
+  onDetails(title: string, notes: string): void
 }) {
   const id = useId()
   const [state, submit] = useActionState(
@@ -60,14 +62,16 @@ export function QuickAdd({
     {}
   )
   const [text, setText] = useState("")
+  const [notes, setNotes] = useState("")
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState<string | null>(null)
   const [found, setFound] = useState<Found | null>(null)
   const query = normalized(text)
   const searching = query.length >= 3 && query.length <= 300
+  const answered = found?.query
 
   useEffect(() => {
-    if (!searching) return
+    if (!searching || answered === query) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
@@ -84,7 +88,7 @@ export function QuickAdd({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, searching])
+  }, [query, searching, answered])
 
   const items = found?.items ?? []
   const showList = open && searching && items.length > 0
@@ -92,6 +96,7 @@ export function QuickAdd({
     ? items.findIndex((item) => item.id === active)
     : -1
   const optionId = (index: number) => `${id}-option-${index}`
+  const looking = searching && answered !== query
   const limited = searching && found?.query === query ? found.error : undefined
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -104,7 +109,7 @@ export function QuickAdd({
       setActive(items[(from + step + items.length) % items.length].id)
     } else if (event.key === "Enter" && activeIndex >= 0) {
       event.preventDefault()
-      onPick(items[activeIndex])
+      onPick(items[activeIndex], notes)
     } else if (event.key === "Escape") {
       setOpen(false)
       setActive(null)
@@ -114,9 +119,20 @@ export function QuickAdd({
   return (
     <form action={submit} className="mt-6 flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <label htmlFor={`${id}-input`} className="text-sm font-medium">
-          What did you read?
-        </label>
+        <div className="flex items-center gap-2">
+          <label htmlFor={`${id}-input`} className="text-sm font-medium">
+            What did you read?
+          </label>
+          {looking && (
+            <span
+              role="progressbar"
+              aria-label="Looking for suggestions"
+              className="flex"
+            >
+              <Loading size="xs" className="" />
+            </span>
+          )}
+        </div>
         <input
           id={`${id}-input`}
           name="title"
@@ -140,12 +156,53 @@ export function QuickAdd({
           onKeyDown={onKeyDown}
           className="input w-full"
         />
+        {showList && (
+          <ul
+            id={`${id}-list`}
+            role="listbox"
+            aria-label="Suggestions"
+            className="flex flex-col rounded-box border border-base-300 p-1"
+          >
+            {items.map((item, index) => (
+              <li
+                key={item.id}
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === activeIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onPick(item, notes)}
+                className={`flex cursor-pointer items-center gap-3 rounded-field p-2 hover:bg-base-200 ${index === activeIndex ? "bg-base-200" : ""}`}
+              >
+                {item.cover && (
+                  // Covers are tiny, so they skip the image optimizer.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.cover}
+                    alt=""
+                    width={32}
+                    height={48}
+                    loading="lazy"
+                    className="h-12 w-8 shrink-0 object-cover"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="font-medium">{item.title}</div>
+                  <div className="text-sm opacity-70">{detail(item)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+      <NotesField
+        value={notes}
+        onChange={(event) => setNotes(event.target.value)}
+      />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <SubmitButton>Add to the log</SubmitButton>
         <button
           type="button"
-          onClick={() => onDetails(text.trim())}
+          onClick={() => onDetails(text.trim(), notes)}
           className="link text-sm"
         >
           Add details first
@@ -157,43 +214,6 @@ export function QuickAdd({
       <p role="status" className="text-sm opacity-70 empty:hidden">
         {limited}
       </p>
-      {showList && (
-        <ul
-          id={`${id}-list`}
-          role="listbox"
-          aria-label="Suggestions"
-          className="flex flex-col rounded-box border border-base-300 p-1"
-        >
-          {items.map((item, index) => (
-            <li
-              key={item.id}
-              id={optionId(index)}
-              role="option"
-              aria-selected={index === activeIndex}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onPick(item)}
-              className={`flex cursor-pointer items-center gap-3 rounded-field p-2 hover:bg-base-200 ${index === activeIndex ? "bg-base-200" : ""}`}
-            >
-              {item.cover && (
-                // Covers are tiny, so they skip the image optimizer.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.cover}
-                  alt=""
-                  width={32}
-                  height={48}
-                  loading="lazy"
-                  className="h-12 w-8 shrink-0 object-cover"
-                />
-              )}
-              <div className="min-w-0">
-                <div className="font-medium">{item.title}</div>
-                <div className="text-sm opacity-70">{detail(item)}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
     </form>
   )
 }
