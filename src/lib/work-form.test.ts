@@ -1,6 +1,59 @@
 import { describe, expect, it } from "vitest"
 
-import { emptyWork, valuesOfWork, workValues } from "./work-form"
+import { candidate } from "./lookup/types"
+import {
+  emptyWork,
+  valuesOfCandidate,
+  valuesOfWork,
+  workValues,
+} from "./work-form"
+
+describe("values of a suggestion", () => {
+  it("fill every field and finish on the given day", () => {
+    const fic = candidate({
+      id: "web:1",
+      source: "web",
+      kind: "fanfic",
+      title: "A Fic",
+      creators: "alice, bob",
+      url: "https://archiveofourown.org/works/1",
+      fandom: "Lovelace & Babbage",
+      wordCount: 52000,
+      year: 2020,
+    })
+    expect(valuesOfCandidate(fic, "2026-12-26")).toEqual({
+      kind: "fanfic",
+      title: "A Fic",
+      creators: "alice, bob",
+      url: "https://archiveofourown.org/works/1",
+      isbn: "",
+      venue: "",
+      doi: "",
+      fandom: "Lovelace & Babbage",
+      wordCount: "52000",
+      startedOn: "",
+      finishedOn: "2026-12-26",
+    })
+  })
+
+  it("keep the bare DOI and venue of a paper", () => {
+    const paper = candidate({
+      id: "crossref:10.1/x",
+      source: "crossref",
+      kind: "paper",
+      title: "On Engines",
+      venue: "Notes",
+      doi: "10.1/x",
+    })
+    expect(valuesOfCandidate(paper, "2026-01-02")).toMatchObject({
+      kind: "paper",
+      venue: "Notes",
+      doi: "10.1/x",
+      url: "",
+      wordCount: "",
+    })
+  })
+})
 
 describe("work form values", () => {
   it("start as an empty book", () => {

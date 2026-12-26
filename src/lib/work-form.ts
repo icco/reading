@@ -1,3 +1,4 @@
+import type { Candidate } from "./lookup/types"
 import type { WorkInput } from "./validation"
 
 export const WORK_FIELDS = [
@@ -63,5 +64,24 @@ export function valuesOfWork(work: WorkInput): WorkValues {
     doi: work.doi ?? "",
     fandom: work.fandom ?? "",
     wordCount: work.wordCount === null ? "" : String(work.wordCount),
+  }
+}
+
+export function valuesOfCandidate(
+  candidate: Candidate,
+  finishedOn: string
+): WorkValues {
+  return {
+    kind: candidate.kind,
+    title: candidate.title,
+    creators: candidate.creators,
+    url: candidate.url ?? "",
+    isbn: candidate.isbn ?? "",
+    venue: candidate.venue ?? "",
+    doi: candidate.doi ?? "",
+    fandom: candidate.fandom ?? "",
+    wordCount: candidate.wordCount === null ? "" : String(candidate.wordCount),
+    startedOn: "",
+    finishedOn,
   }
 }
