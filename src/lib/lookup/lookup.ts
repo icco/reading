@@ -1,20 +1,12 @@
 import { TtlCache } from "./cache"
-import { type Gemini, geminiFromEnv } from "./gemini"
 import { fallbackOrder } from "./rank"
 import { catalogSources } from "./sources"
 import type { Candidate, Source } from "./types"
 
-export type Mode = "catalog" | "fanfic"
-
-const FANFIC_TIMEOUT_MS = 15_000
-
 const cache = new TtlCache<Candidate[]>(600_000, 500)
 
-// Paid fanfic searches still running, so a repeated query joins one instead of paying twice.
-const running = new Map<string, Promise<Candidate[]>>()
-
-function cacheKey(mode: Mode, query: string): string {
-  return `${mode}:${query.toLowerCase().replace(/\s+/g, " ").trim()}`
+function cacheKey(query: string): string {
+  return query.toLowerCase().replace(/\s+/g, " ").trim()
 }
 
 export function normalizeQuery(raw: string | null): string | null {
@@ -22,15 +14,14 @@ export function normalizeQuery(raw: string | null): string | null {
   return query.length >= 3 && query.length <= 300 ? query : null
 }
 
-export function isCached(mode: Mode, query: string, now = Date.now()) {
-  const key = cacheKey(mode, query)
-  return running.has(key) || cache.get(key, now) !== undefined
+export function isCached(query: string, now = Date.now()) {
+  return cache.get(cacheKey(query), now) !== undefined
 }
 
-let defaults: { sources: Source[]; gemini: Gemini | null } | undefined
+let defaults: Source[] | undefined
 
 function fromEnv() {
-  defaults ??= { sources: catalogSources(), gemini: geminiFromEnv() }
+  defaults ??= catalogSources()
   return defaults
 }
 
@@ -58,62 +49,19 @@ async function searchCatalogs(
   }
 }
 
-async function searchFanfic(
-  query: string,
-  gemini: Gemini | null,
-  signal: AbortSignal
-): Promise<{ found: Candidate[]; complete: boolean }> {
-  if (!gemini) return { found: [], complete: true }
-  try {
-    // Gemini bills a started call even if it is cancelled, so it runs to the end and is cached.
-    const found = await gemini.findFanfic(
-      query,
-      AbortSignal.timeout(FANFIC_TIMEOUT_MS)
-    )
-    return { found, complete: true }
-  } catch (error) {
-    if (!signal.aborted) console.error("Lookup fanfic search failed:", error)
-    return { found: [], complete: false }
-  }
-}
-
 export async function suggest(
-  mode: Mode,
   query: string,
-  deps: {
-    sources?: Source[]
-    gemini?: Gemini | null
-    now?: number
-    signal?: AbortSignal
-  } = {}
+  deps: { sources?: Source[]; now?: number; signal?: AbortSignal } = {}
 ): Promise<Candidate[]> {
   const now = deps.now ?? Date.now()
-  const key = cacheKey(mode, query)
+  const key = cacheKey(query)
   const cached = cache.get(key, now)
   if (cached) return cached
-  const signal = deps.signal ?? new AbortController().signal
-  if (mode === "catalog") {
-    const { found, complete } = await searchCatalogs(
-      query,
-      deps.sources ?? fromEnv().sources,
-      signal
-    )
-    if (complete) cache.set(key, found, now)
-    return found
-  }
-  const joined = running.get(key)
-  if (joined) return joined
-  if (signal.aborted) return []
-  const search = searchFanfic(
+  const { found, complete } = await searchCatalogs(
     query,
-    deps.gemini === undefined ? fromEnv().gemini : deps.gemini,
-    signal
+    deps.sources ?? fromEnv(),
+    deps.signal ?? new AbortController().signal
   )
-    .then(({ found, complete }) => {
-      if (complete) cache.set(key, found, now)
-      return found
-    })
-    .finally(() => running.delete(key))
-  running.set(key, search)
-  return search
+  if (complete) cache.set(key, found, now)
+  return found
 }

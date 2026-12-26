@@ -137,10 +137,10 @@ test("a query with no match says so and still offers None of these", async ({
   ).toBeVisible()
 })
 
-test("No matches waits for the fanfic search to finish", async ({ page }) => {
+test("No matches waits for the search to finish", async ({ page }) => {
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(/\/add\/lookup\?.*fanfic=1/, async (route) => {
+  await page.route(/\/add\/lookup\?/, async (route) => {
     await held
     await route.fulfill({ json: { suggestions: [] } })
   })
@@ -152,17 +152,41 @@ test("No matches waits for the fanfic search to finish", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("No matches")
 })
 
-test("a fanfic search over the limit says so", async ({ page }) => {
-  await page.route(/\/add\/lookup\?.*fanfic=1/, (route) =>
+test("a search over the limit says so", async ({ page }) => {
+  await page.route(/\/add\/lookup\?/, (route) =>
     route.fulfill({
       status: 429,
       json: { error: "Too many lookups, try again in a few minutes." },
     })
   )
-  await box(page).fill("over the fanfic limit")
+  await box(page).fill("over the limit")
   await expect(page.getByRole("status")).toHaveText(
     "Too many lookups, try again in a few minutes."
   )
+})
+
+test("searching AO3 opens its results and a fanfic form with the title", async ({
+  context,
+  page,
+}) => {
+  await context.route("https://archiveofourown.org/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>AO3</title>" })
+  )
+  await box(page).fill("nothing anywhere")
+  await expect(page.getByRole("status")).toHaveText("No matches")
+  await box(page).press("ArrowDown")
+  await expect(
+    page.getByRole("option", { name: "Search AO3 for “nothing anywhere”" })
+  ).toHaveAttribute("aria-selected", "true")
+  const opened = context.waitForEvent("page")
+  await box(page).press("Enter")
+  await expect(await opened).toHaveURL(
+    "https://archiveofourown.org/works/search?work_search%5Bquery%5D=nothing+anywhere"
+  )
+  await expect(page.getByLabel("Kind")).toHaveValue("fanfic")
+  await expect(page.getByLabel("Title")).toHaveValue("nothing anywhere")
+  await expect(page.getByLabel("Link")).toHaveValue("")
+  await expect(page.getByLabel("Finished")).toHaveValue(await today(page))
 })
 
 test("the form takes focus when it opens", async ({ page }) => {

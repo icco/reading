@@ -23,8 +23,6 @@ describe("parseOpenLibrary", () => {
       isbn: "9780060503970",
       venue: null,
       doi: null,
-      fandom: null,
-      wordCount: null,
       year: 1974,
       cover: "https://covers.openlibrary.org/b/id/6979680-M.jpg",
     })
@@ -46,8 +44,6 @@ describe("parseOpenLibrary", () => {
       isbn: null,
       year: null,
       cover: null,
-      wordCount: null,
-      fandom: null,
     })
   })
 
@@ -77,8 +73,6 @@ describe("parseCrossref", () => {
       isbn: null,
       venue: "From Human Attention to Computational Attention",
       doi: "10.1007/978-3-031-84300-6_13",
-      fandom: null,
-      wordCount: null,
       year: 2025,
       cover: null,
     })
@@ -172,8 +166,6 @@ describe("parseOpenAlex", () => {
       doi: "10.48550/arxiv.1706.03762",
       venue: "neural information processing systems",
       year: 2017,
-      wordCount: null,
-      fandom: null,
     })
     expect(paper.id).toMatch(/^openalex:/)
   })

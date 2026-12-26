@@ -2,11 +2,10 @@
 
 import { type KeyboardEvent, useEffect, useId, useState } from "react"
 
+import { ao3SearchUrl } from "@/lib/lookup/ao3"
 import type { Candidate } from "@/lib/lookup/types"
 
 import { KindBadge } from "./KindBadge"
-
-type Mode = "catalog" | "fanfic"
 
 interface Found {
   query: string
@@ -14,10 +13,10 @@ interface Found {
   error?: string
 }
 
+const AO3 = "ao3"
 const NONE = "none"
 
-const CATALOG_PAUSE_MS = 300
-const FANFIC_PAUSE_MS = 1000
+const PAUSE_MS = 300
 
 function normalized(text: string): string {
   return text.replace(/\s+/g, " ").trim()
@@ -25,11 +24,9 @@ function normalized(text: string): string {
 
 async function fetchSuggestions(
   query: string,
-  mode: Mode,
   signal: AbortSignal
 ): Promise<{ items: Candidate[]; error?: string }> {
   const params = new URLSearchParams({ q: query })
-  if (mode === "fanfic") params.set("fanfic", "1")
   const response = await fetch(`/add/lookup?${params}`, { signal })
   const body = await response.json().catch(() => ({}))
   if (response.status === 429) return { items: [], error: body.error }
@@ -38,87 +35,66 @@ async function fetchSuggestions(
 }
 
 function detail(item: Candidate): string {
-  const parts =
-    item.kind === "paper"
-      ? [item.venue, item.year]
-      : item.kind === "fanfic"
-        ? [
-            item.fandom,
-            item.wordCount === null
-              ? null
-              : `${item.wordCount.toLocaleString()} words`,
-          ]
-        : [item.year]
-  return [item.creators, ...parts].filter(Boolean).join(", ")
+  const venue = item.kind === "paper" ? item.venue : null
+  return [item.creators, venue, item.year].filter(Boolean).join(", ")
 }
 
 export function WorkSearch({
   onPick,
+  onFanfic,
   onManual,
 }: {
   onPick(candidate: Candidate): void
+  onFanfic(title: string): void
   onManual(title: string): void
 }) {
   const id = useId()
   const [text, setText] = useState("")
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState<string | null>(null)
-  const [catalog, setCatalog] = useState<Found | null>(null)
-  const [fanfic, setFanfic] = useState<Found | null>(null)
+  const [found, setFound] = useState<Found | null>(null)
   const query = normalized(text)
 
   useEffect(() => {
     if (query.length < 3) return
     const controller = new AbortController()
-    const run = (mode: Mode) => async () => {
-      const save = mode === "catalog" ? setCatalog : setFanfic
+    const timer = setTimeout(async () => {
       try {
-        const found = await fetchSuggestions(query, mode, controller.signal)
+        const answer = await fetchSuggestions(query, controller.signal)
         if (controller.signal.aborted) return
-        save({ query, ...found })
+        setFound({ query, ...answer })
       } catch (failure) {
         if (controller.signal.aborted) return
         console.error(failure)
-        save({ query, items: [] })
+        setFound({ query, items: [] })
       }
-    }
-    const timers = [
-      setTimeout(run("catalog"), CATALOG_PAUSE_MS),
-      setTimeout(run("fanfic"), FANFIC_PAUSE_MS),
-    ]
+    }, PAUSE_MS)
     return () => {
-      timers.forEach(clearTimeout)
+      clearTimeout(timer)
       controller.abort()
     }
   }, [query])
 
-  const catalogItems = catalog?.items ?? []
-  const fanficItems =
-    fanfic && fanfic.query === catalog?.query
-      ? fanfic.items.filter(
-          (fic) => !catalogItems.some((item) => item.id === fic.id)
-        )
-      : []
-  const items = [...catalogItems, ...fanficItems]
-  const total = items.length + 1
+  const items = found?.items ?? []
+  const ao3Index = items.length
+  const noneIndex = items.length + 1
+  const total = items.length + 2
   const showList = open && query.length >= 3
-  const keys = [...items.map((item) => item.id), NONE]
+  const keys = [...items.map((item) => item.id), AO3, NONE]
   const activeIndex = showList && active !== null ? keys.indexOf(active) : -1
   const optionId = (index: number) => `${id}-option-${index}`
-  const settled = [catalog, fanfic].filter((found) => found?.query === query)
-  const error = settled.find((found) => found?.error)?.error
-  const status = error
-    ? error
-    : settled.length < 2
-      ? "Searching"
-      : items.length === 0
-        ? "No matches"
-        : ""
+  const settled = found?.query === query
+  const status = !settled
+    ? "Searching"
+    : (found.error ?? (items.length === 0 ? "No matches" : ""))
 
   function choose(index: number) {
     const item = items[index]
     if (item) onPick(item)
-    else onManual(text.trim())
+    else if (index === ao3Index) {
+      window.open(ao3SearchUrl(query), "_blank", "noopener")
+      onFanfic(query)
+    } else onManual(text.trim())
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -209,12 +185,22 @@ export function WorkSearch({
               </li>
             ))}
             <li
-              id={optionId(items.length)}
+              id={optionId(ao3Index)}
               role="option"
-              aria-selected={activeIndex === items.length}
+              aria-selected={activeIndex === ao3Index}
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(items.length)}
-              className={`cursor-pointer rounded-field p-2 hover:bg-base-200 ${activeIndex === items.length ? "bg-base-200" : ""}`}
+              onClick={() => choose(ao3Index)}
+              className={`cursor-pointer rounded-field p-2 hover:bg-base-200 ${activeIndex === ao3Index ? "bg-base-200" : ""}`}
+            >
+              Search AO3 for “{query}”
+            </li>
+            <li
+              id={optionId(noneIndex)}
+              role="option"
+              aria-selected={activeIndex === noneIndex}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(noneIndex)}
+              className={`cursor-pointer rounded-field p-2 hover:bg-base-200 ${activeIndex === noneIndex ? "bg-base-200" : ""}`}
             >
               None of these
             </li>

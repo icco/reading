@@ -36,7 +36,6 @@ export default defineConfig({
       OPEN_LIBRARY_URL: catalogs,
       CROSSREF_URL: catalogs,
       OPENALEX_API_KEY: "",
-      GEMINI_API_KEY: "",
     },
   },
 })

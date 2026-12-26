@@ -37,6 +37,14 @@ export function AddWork({ action }: { action: WorkFormAction }) {
       onPick={(candidate) =>
         setInitial(valuesOfCandidate(candidate, localDay(new Date())))
       }
+      onFanfic={(title) =>
+        setInitial({
+          ...emptyWork(),
+          kind: "fanfic",
+          title,
+          finishedOn: localDay(new Date()),
+        })
+      }
       onManual={(title) => setInitial({ ...emptyWork(), title })}
     />
   )

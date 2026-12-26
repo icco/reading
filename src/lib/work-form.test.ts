@@ -10,27 +10,28 @@ import {
 
 describe("values of a suggestion", () => {
   it("fill every field and finish on the given day", () => {
-    const fic = candidate({
-      id: "web:1",
-      source: "web",
-      kind: "fanfic",
-      title: "A Fic",
+    const book = candidate({
+      id: "openlibrary:1",
+      source: "openlibrary",
+      kind: "book",
+      title: "A Book",
       creators: "alice, bob",
-      url: "https://archiveofourown.org/works/1",
-      fandom: "Lovelace & Babbage",
-      wordCount: 52000,
+      url: "https://openlibrary.org/works/1",
+      isbn: "9780060503970",
+      venue: "Notes",
+      doi: "10.1/x",
       year: 2020,
     })
-    expect(valuesOfCandidate(fic, "2026-12-26")).toEqual({
-      kind: "fanfic",
-      title: "A Fic",
+    expect(valuesOfCandidate(book, "2026-12-26")).toEqual({
+      kind: "book",
+      title: "A Book",
       creators: "alice, bob",
-      url: "https://archiveofourown.org/works/1",
-      isbn: "",
-      venue: "",
-      doi: "",
-      fandom: "Lovelace & Babbage",
-      wordCount: "52000",
+      url: "https://openlibrary.org/works/1",
+      isbn: "9780060503970",
+      venue: "Notes",
+      doi: "10.1/x",
+      fandom: "",
+      wordCount: "",
       startedOn: "",
       finishedOn: "2026-12-26",
     })
@@ -44,14 +45,12 @@ describe("values of a suggestion", () => {
       title: "t".repeat(600),
       creators: "a".repeat(600),
       venue: "v".repeat(250),
-      fandom: "f".repeat(250),
       doi: `10.1/${"d".repeat(300)}`,
     })
     const values = valuesOfCandidate(long, "2026-12-26")
     expect(values.title).toHaveLength(500)
     expect(values.creators).toHaveLength(500)
     expect(values.venue).toHaveLength(200)
-    expect(values.fandom).toHaveLength(200)
     expect(values.doi).toBe(long.doi)
   })
 

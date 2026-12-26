@@ -72,6 +72,7 @@ export function valuesOfCandidate(
   finishedOn: string
 ): WorkValues {
   return {
+    ...emptyWork(),
     kind: candidate.kind,
     title: candidate.title.slice(0, 500),
     creators: candidate.creators.slice(0, 500),
@@ -79,9 +80,6 @@ export function valuesOfCandidate(
     isbn: candidate.isbn ?? "",
     venue: (candidate.venue ?? "").slice(0, 200),
     doi: candidate.doi ?? "",
-    fandom: (candidate.fandom ?? "").slice(0, 200),
-    wordCount: candidate.wordCount === null ? "" : String(candidate.wordCount),
-    startedOn: "",
     finishedOn,
   }
 }
