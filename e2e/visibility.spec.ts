@@ -1,0 +1,182 @@
+import { expect, type Page, test } from "@playwright/test"
+
+import {
+  addWork,
+  makePublic,
+  resetDatabase,
+  signIn,
+  signOut,
+  withDatabase,
+} from "./helpers"
+
+// Ada keeps her log private. Grace's is public.
+let adasWork = ""
+let gracesWork = ""
+
+async function addNote(page: Page, body: string) {
+  await page.getByText("Add a note", { exact: true }).click()
+  await page.getByLabel("New note").fill(body)
+  await page.getByRole("button", { name: "Save note" }).click()
+  await expect(page.getByRole("article")).toContainText(body)
+}
+
+test.describe.configure({ mode: "serial" })
+test.beforeAll(async ({ browser }) => {
+  await resetDatabase()
+  await makePublic("Grace")
+  const page = await browser.newPage()
+  await signIn(page, "Ada")
+  adasWork = await addWork(page, {
+    title: "Piranesi",
+    author: "Susanna Clarke",
+    finished: "2026-02-01",
+  })
+  await addNote(page, "The House is vast.")
+  await signOut(page)
+  await signIn(page, "Grace")
+  await page.goto("/add")
+  await page.getByLabel("Title").fill("Kindred")
+  await page.getByLabel("Author").fill("Octavia E. Butler")
+  await page.getByLabel("Link").fill("https://example.com/kindred")
+  await page.getByLabel("Finished").fill("2024-03-02")
+  await page.getByRole("button", { name: "Add to the log" }).click()
+  await expect(page).toHaveURL(/\/works\/\d+$/)
+  gracesWork = new URL(page.url()).pathname
+  await addNote(page, "Dana deserved better.")
+  await page.close()
+})
+
+const hidden = ["Piranesi", "Ada's reading log", "The House is vast."]
+
+async function expectHidden(page: Page) {
+  const missing = await page.request.get("/readers/nobody")
+  expect(missing.status()).toBe(404)
+  const title = (await missing.text()).match(/<title>.*?<\/title>/)?.[0]
+  expect(title).toBeTruthy()
+  for (const path of [
+    "/readers/ada",
+    "/readers/ADA",
+    "/readers/Ada?kind=book",
+    adasWork,
+    `${adasWork}/edit`,
+  ]) {
+    const response = await page.request.get(path, { maxRedirects: 0 })
+    expect(response.status(), path).toBe(404)
+    const html = await response.text()
+    for (const text of hidden) expect(html, path).not.toContain(text)
+    expect(html.match(/<title>.*?<\/title>/)?.[0], path).toBe(title)
+  }
+}
+
+test("a private log and its works are not there for a visitor", async ({
+  page,
+}) => {
+  await expectHidden(page)
+})
+
+test("a private log and its works are not there for another reader", async ({
+  page,
+}) => {
+  await signIn(page, "Grace")
+  await expectHidden(page)
+})
+
+test("a private log is all there for its reader", async ({ page }) => {
+  await signIn(page, "Ada")
+  for (const path of ["/readers/ada", "/readers/ADA"]) {
+    await page.goto(path)
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Ada's reading log" })
+    ).toBeVisible()
+    await expect(page.getByRole("main")).toContainText("Only you can see this.")
+    await expect(page.getByRole("link", { name: "Piranesi" })).toHaveAttribute(
+      "href",
+      adasWork
+    )
+  }
+  await page.goto(adasWork)
+  await expect(page.getByRole("article")).toContainText("The House is vast.")
+  await page.getByRole("link", { name: "Edit details" }).click()
+  await expect(page.getByLabel("Title")).toHaveValue("Piranesi")
+})
+
+test("a public log shows a visitor the readings and nothing to change", async ({
+  page,
+}) => {
+  await page.goto("/readers/grace")
+  const main = page.getByRole("main")
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Grace's reading log" })
+  ).toBeVisible()
+  await expect(main).not.toContainText("Only you can see this.")
+  await main.getByRole("link", { name: "Kindred" }).click()
+  await expect(page).toHaveURL(new RegExp(`${gracesWork}$`))
+  await expect(main).toContainText("Finished Mar 2, 2024")
+  await expect(main.getByRole("article")).toHaveCount(0)
+  await expect(main).not.toContainText("Dana deserved better.")
+  await expect(main.getByRole("button")).toHaveCount(0)
+  await expect(main.locator("form, input, textarea")).toHaveCount(0)
+  await expect(main.getByRole("link", { name: "Edit details" })).toHaveCount(0)
+  const html = await (await page.request.get(gracesWork)).text()
+  expect(html).not.toContain("Dana deserved better.")
+})
+
+test("public pages stay out of search and pass no ranking to their links", async ({
+  page,
+}) => {
+  for (const path of ["/readers/grace", gracesWork]) {
+    await page.goto(path)
+    await expect(page.locator("meta[name='robots']")).toHaveAttribute(
+      "content",
+      "noindex"
+    )
+  }
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "example.com" })
+  ).toHaveAttribute("rel", "nofollow ugc noopener noreferrer")
+  const sitemap = await (await page.request.get("/sitemap.xml")).text()
+  expect(sitemap.match(/<loc>[^<]*<\/loc>/g)).toEqual([
+    "<loc>https://reading.natwelch.com</loc>",
+  ])
+})
+
+test("a reader cannot open the edit page of another reader's work", async ({
+  page,
+}) => {
+  await signIn(page, "Ada")
+  await page.goto(gracesWork)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Kindred" })
+  ).toBeVisible()
+  const response = await page.goto(`${gracesWork}/edit`)
+  expect(response?.status()).toBe(404)
+  await expect(page.getByLabel("Title")).toHaveCount(0)
+})
+
+test("a name from before the name rule still has its page", async ({
+  page,
+}) => {
+  await withDatabase(async (sql) => {
+    const [reader] = await sql`
+      INSERT INTO readers (name, password_hash, is_public)
+      VALUES ('Ada Lovelace', 'unset', true) RETURNING id`
+    const [work] = await sql`
+      INSERT INTO works (reader_id, kind, title)
+      VALUES (${reader.id}, 'book', 'Frankenstein') RETURNING id`
+    await sql`
+      INSERT INTO readings (work_id, reader_id, finished_on)
+      VALUES (${work.id}, ${reader.id}, '2026-01-01')`
+  })
+  const response = await page.goto("/readers/ada%20lovelace")
+  expect(response?.status()).toBe(200)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ada Lovelace's reading log" })
+  ).toBeVisible()
+  await page.getByRole("link", { name: "Frankenstein" }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Ada Lovelace's reading log" })
+    .click()
+  await expect(page).toHaveURL(/\/readers\/ada%20lovelace$/)
+  await expect(page.getByRole("link", { name: "Frankenstein" })).toBeVisible()
+})

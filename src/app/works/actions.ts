@@ -7,6 +7,7 @@ import type { FormState } from "@/components/ActionForm"
 import { requireReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import * as notes from "@/lib/notes"
+import { readerPath } from "@/lib/readers"
 import { parseDates, parseId, parseNote, parseWork } from "@/lib/validation"
 import { type WorkFormState, workValues } from "@/lib/work-form"
 import * as works from "@/lib/works"
@@ -91,7 +92,7 @@ export async function deleteReading(form: FormData): Promise<void> {
       ? null
       : await works.deleteReading(getDb(), reader.id, readingId)
   revalidatePath("/", "layout")
-  if (!deleted || deleted.workDeleted) redirect("/")
+  if (!deleted || deleted.workDeleted) redirect(readerPath(reader.name))
 }
 
 export async function addNote(

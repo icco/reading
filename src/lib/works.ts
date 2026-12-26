@@ -6,17 +6,6 @@ import type { Kind } from "./kinds"
 import type { Reader } from "./readers"
 import type { ReadingDates, WorkInput } from "./validation"
 
-export interface LogRow {
-  readingId: number
-  workId: number
-  kind: Kind
-  title: string
-  creators: string
-  reader: string
-  startedOn: string | null
-  finishedOn: string | null
-}
-
 export interface LogEntry {
   readingId: number
   workId: number
@@ -27,10 +16,9 @@ export interface LogEntry {
   finishedOn: string | null
 }
 
+// A work's readings are all its owner's.
 export interface WorkReading extends ReadingDates {
   id: number
-  readerId: number
-  reader: string
 }
 
 export interface WorkDetail extends WorkInput {
@@ -60,35 +48,6 @@ export async function listReadings(
       and(
         eq(readings.readerId, readerId),
         kind === undefined ? undefined : eq(works.kind, kind)
-      )
-    )
-    .orderBy(sql`${readings.finishedOn} desc nulls first`, desc(readings.id))
-}
-
-export async function listLog(
-  db: Db,
-  filter: { reader?: string; kind?: Kind } = {}
-): Promise<LogRow[]> {
-  return db
-    .select({
-      readingId: readings.id,
-      workId: works.id,
-      kind: works.kind,
-      title: works.title,
-      creators: works.creators,
-      reader: readers.name,
-      startedOn: readings.startedOn,
-      finishedOn: readings.finishedOn,
-    })
-    .from(readings)
-    .innerJoin(works, eq(works.id, readings.workId))
-    .innerJoin(readers, eq(readers.id, readings.readerId))
-    .where(
-      and(
-        filter.reader === undefined
-          ? undefined
-          : sql`lower(${readers.name}) = lower(${filter.reader})`,
-        filter.kind === undefined ? undefined : eq(works.kind, filter.kind)
       )
     )
     .orderBy(sql`${readings.finishedOn} desc nulls first`, desc(readings.id))
@@ -163,13 +122,10 @@ async function withReadings(
   const workReadings = await db
     .select({
       id: readings.id,
-      readerId: readings.readerId,
-      reader: readers.name,
       startedOn: readings.startedOn,
       finishedOn: readings.finishedOn,
     })
     .from(readings)
-    .innerJoin(readers, eq(readers.id, readings.readerId))
     .where(eq(readings.workId, loaded.work.id))
     .orderBy(asc(readings.id))
   return { ...loaded.work, owner: loaded.owner, readings: workReadings }

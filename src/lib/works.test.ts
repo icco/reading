@@ -11,7 +11,6 @@ import {
   editOwnWork,
   getVisibleWork,
   getWork,
-  listLog,
   listReadings,
   updateReading,
 } from "./works"
@@ -58,9 +57,7 @@ describe("adding a work", () => {
       ...input({ url: "https://example.com", isbn: "9780061054884" }),
       id: workId,
       owner: { id: ada.id, name: "Ada" },
-      readings: [
-        { id: expect.any(Number), readerId: ada.id, reader: "Ada", ...dates },
-      ],
+      readings: [{ id: expect.any(Number), ...dates }],
     })
   })
 
@@ -107,80 +104,6 @@ describe("adding a work", () => {
     )
     expect(new Set([book.workId, paper.workId, other.workId]).size).toBe(3)
     expect(paper.created).toBe(true)
-  })
-})
-
-describe("the log", () => {
-  async function seed() {
-    await addWorkWithReading(db, ada.id, input(), {
-      startedOn: null,
-      finishedOn: "2026-03-05",
-    })
-    await addWorkWithReading(
-      db,
-      grace.id,
-      input({
-        kind: "paper",
-        title: "Attention Is All You Need",
-        creators: "",
-      }),
-      none
-    )
-    await addWorkWithReading(
-      db,
-      ada.id,
-      input({ kind: "fanfic", title: "A Fic", creators: "someone" }),
-      { startedOn: null, finishedOn: "2025-12-31" }
-    )
-    await addWorkWithReading(db, grace.id, input(), {
-      startedOn: null,
-      finishedOn: "2026-03-05",
-    })
-  }
-
-  it("lists unfinished readings first, then the newest finish", async () => {
-    await seed()
-    const log = await listLog(db)
-    expect(log.map((row) => [row.title, row.reader, row.finishedOn])).toEqual([
-      ["Attention Is All You Need", "Grace", null],
-      ["The Dispossessed", "Grace", "2026-03-05"],
-      ["The Dispossessed", "Ada", "2026-03-05"],
-      ["A Fic", "Ada", "2025-12-31"],
-    ])
-    expect(log[0]).toEqual({
-      readingId: expect.any(Number),
-      workId: expect.any(Number),
-      kind: "paper",
-      title: "Attention Is All You Need",
-      creators: "",
-      reader: "Grace",
-      startedOn: null,
-      finishedOn: null,
-    })
-  })
-
-  it("filters by reader whatever the case", async () => {
-    await seed()
-    const log = await listLog(db, { reader: "ADA" })
-    expect(log.map((row) => row.title)).toEqual(["The Dispossessed", "A Fic"])
-  })
-
-  it("filters by kind", async () => {
-    await seed()
-    const log = await listLog(db, { kind: "fanfic" })
-    expect(log.map((row) => row.title)).toEqual(["A Fic"])
-  })
-
-  it("combines both filters", async () => {
-    await seed()
-    expect(await listLog(db, { reader: "grace", kind: "book" })).toHaveLength(1)
-    expect(await listLog(db, { reader: "grace", kind: "fanfic" })).toEqual([])
-  })
-
-  it("is empty for a reader nobody has heard of", async () => {
-    await seed()
-    expect(await listLog(db, { reader: "nobody" })).toEqual([])
-    expect(await listLog(db, { reader: "%" })).toEqual([])
   })
 })
 

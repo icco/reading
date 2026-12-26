@@ -4,7 +4,7 @@ import { addReader, makePublic, resetDb, testDb } from "./db/testing"
 import {
   findReaderByName,
   getReaderPage,
-  listReaders,
+  readerPath,
   updatePassword,
 } from "./readers"
 
@@ -31,13 +31,11 @@ describe("readers", () => {
     expect(await findReaderByName(db, "%")).toBeNull()
   })
 
-  it("are listed by name without their password hashes", async () => {
-    const grace = await addReader(db, "Grace")
-    const ada = await addReader(db, "Ada")
-    expect(await listReaders(db)).toEqual([
-      { id: ada.id, name: "Ada" },
-      { id: grace.id, name: "Grace" },
-    ])
+  it("have an address in lower case that is safe in a link", () => {
+    expect(readerPath("Ada")).toBe("/readers/ada")
+    expect(readerPath("ada-l_1")).toBe("/readers/ada-l_1")
+    expect(readerPath("Ada Lovelace")).toBe("/readers/ada%20lovelace")
+    expect(readerPath("a/b?c#d")).toBe("/readers/a%2Fb%3Fc%23d")
   })
 
   it("get a new password hash", async () => {

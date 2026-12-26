@@ -3,6 +3,9 @@ import type { ReactNode } from "react"
 import { doiUrl, hostOf } from "@/lib/format"
 import type { WorkInput } from "@/lib/validation"
 
+// Anyone can sign up and publish a log, so its links must not pass ranking on.
+const UNTRUSTED = "nofollow ugc noopener noreferrer"
+
 function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
@@ -21,7 +24,7 @@ export function WorkFacts({ work }: { work: WorkInput }) {
     <dl className="mt-4 flex flex-col gap-1 text-sm">
       {url && (
         <Fact term="Link">
-          <a href={url} rel="noopener noreferrer">
+          <a href={url} rel={UNTRUSTED}>
             {hostOf(url)}
           </a>
         </Fact>
@@ -30,7 +33,7 @@ export function WorkFacts({ work }: { work: WorkInput }) {
       {venue && <Fact term="Venue">{venue}</Fact>}
       {doi && (
         <Fact term="DOI">
-          <a href={doiUrl(doi)} rel="noopener noreferrer">
+          <a href={doiUrl(doi)} rel={UNTRUSTED}>
             {doi}
           </a>
         </Fact>

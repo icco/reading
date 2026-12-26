@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { readers } from "./db/schema"
@@ -16,6 +16,11 @@ export interface StoredReader extends Reader {
 export interface ReaderPage extends Reader {
   isPublic: boolean
   own: boolean
+}
+
+// The address of a reader's log. Names are unique whatever their case.
+export function readerPath(name: string): string {
+  return `/readers/${encodeURIComponent(name.toLowerCase())}`
 }
 
 export async function findReaderByName(
@@ -48,13 +53,6 @@ export async function getReaderPage(
   const own = reader.id === viewer?.id
   if (!reader.isPublic && !own) return null
   return { id: reader.id, name: reader.name, isPublic: reader.isPublic, own }
-}
-
-export async function listReaders(db: Db): Promise<Reader[]> {
-  return db
-    .select({ id: readers.id, name: readers.name })
-    .from(readers)
-    .orderBy(asc(readers.name))
 }
 
 export async function updatePassword(

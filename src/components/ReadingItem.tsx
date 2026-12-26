@@ -16,17 +16,14 @@ export function ReadingItem({
   only,
 }: {
   reading: WorkReading
-  // null for visitors: notes are only loaded for a signed-in reader.
+  // null for everyone but the work's owner: notes are only loaded for them.
   notes: Note[] | null
   own: boolean
   only: boolean
 }) {
   return (
     <li className="border-b border-base-200 py-3">
-      <p>
-        <span className="font-medium">{reading.reader}</span>{" "}
-        <span className="opacity-80">{describeDates(reading)}</span>
-      </p>
+      <p>{describeDates(reading)}</p>
       {notes && notes.length > 0 && (
         <div className="mt-3 flex flex-col gap-3">
           {notes.map((note) => (
@@ -42,7 +39,7 @@ export function ReadingItem({
               <input type="hidden" name="readingId" value={reading.id} />
               <Field
                 label="New note"
-                hint="Markdown works. Only signed-in readers see notes."
+                hint="Markdown works. Only you can see your notes."
               >
                 <textarea
                   name="body"
@@ -83,7 +80,7 @@ export function ReadingItem({
               <input type="hidden" name="readingId" value={reading.id} />
               <p>
                 This also removes your notes on it.
-                {only && " Nobody else has read this, so the entry goes too."}
+                {only && " It is your only reading, so the entry goes too."}
               </p>
               <div>
                 <SubmitButton className="btn btn-error btn-sm">
