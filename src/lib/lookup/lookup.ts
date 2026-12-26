@@ -38,11 +38,18 @@ async function searchCatalogs(
   const results = await Promise.all(
     sources.map((source) => source(query, signal))
   )
+  const dois = new Set<string>()
+  const unique = results
+    .flatMap((result) => result ?? [])
+    .filter((item) => {
+      const doi = item.doi?.trim().toLowerCase()
+      if (!doi) return true
+      if (dois.has(doi)) return false
+      dois.add(doi)
+      return true
+    })
   return {
-    found: fallbackOrder(
-      query,
-      results.flatMap((result) => result ?? [])
-    ),
+    found: fallbackOrder(query, unique),
     complete: results.every((result) => result !== null),
   }
 }
@@ -54,9 +61,10 @@ async function searchFanfic(
 ): Promise<{ found: Candidate[]; complete: boolean }> {
   if (!gemini) return { found: [], complete: true }
   try {
+    // Gemini bills a started call even if it is cancelled, so it runs to the end and is cached.
     const found = await gemini.findFanfic(
       query,
-      AbortSignal.any([signal, AbortSignal.timeout(FANFIC_TIMEOUT_MS)])
+      AbortSignal.timeout(FANFIC_TIMEOUT_MS)
     )
     return { found, complete: true }
   } catch (error) {

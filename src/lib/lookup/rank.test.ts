@@ -27,3 +27,31 @@ describe("fallbackOrder", () => {
     expect(fallbackOrder("book", list)).toHaveLength(5)
   })
 })
+
+describe("fallbackOrder with more than a title", () => {
+  const paper = (id: string, title: string, creators = "") =>
+    candidate({ id, source: "crossref", kind: "paper", title, creators })
+
+  it("ranks a title typed with its author above loose matches", () => {
+    const list = [
+      ...Array.from({ length: 5 }, (_, i) => book(`b${i}`, `Herbert ${i}`)),
+      paper("p", "Dune", "Frank Herbert"),
+    ]
+    expect(fallbackOrder("dune frank herbert", list)[0].id).toBe("p")
+  })
+
+  it("shares the slots between catalogs when nothing matches", () => {
+    const list = [
+      ...Array.from({ length: 5 }, (_, i) => book(`b${i}`, `Book ${i}`)),
+      paper("p0", "Paper 0"),
+      paper("p1", "Paper 1"),
+    ]
+    expect(fallbackOrder("zzz", list).map((item) => item.id)).toEqual([
+      "b0",
+      "p0",
+      "b1",
+      "p1",
+      "b2",
+    ])
+  })
+})

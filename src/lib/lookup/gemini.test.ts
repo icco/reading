@@ -85,6 +85,25 @@ describe("parseFanfic", () => {
 })
 
 describe("geminiFromEnv", () => {
+  it("treats an answer without a works list as a failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          candidates: [{ content: { parts: [{ text: "Sorry, I cannot." }] } }],
+        })
+      )
+    )
+    try {
+      const gemini = geminiFromEnv({ GEMINI_API_KEY: "k" })
+      await expect(
+        gemini?.findFanfic("dudes", new AbortController().signal)
+      ).rejects.toThrow()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("is null without a key", () => {
     expect(geminiFromEnv({})).toBeNull()
   })

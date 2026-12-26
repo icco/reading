@@ -31,7 +31,7 @@ describe("normalizeQuery", () => {
 })
 
 describe("suggest in catalog mode", () => {
-  it("merges every source in title-match order", async () => {
+  it("merges every source, sharing slots between them", async () => {
     const sources = [
       source([book("b1", "Children of Dune"), book("b2", "Dune")]),
       source([paper("p1", "Dune ecology")]),
@@ -40,7 +40,7 @@ describe("suggest in catalog mode", () => {
       sources,
       gemini: null,
     })
-    expect(found.map((item) => item.id)).toEqual(["b1", "b2", "p1"])
+    expect(found.map((item) => item.id)).toEqual(["b1", "p1", "b2"])
     const exact = await suggest("catalog", "Dune", {
       sources: [source([book("x", "Dune Messiah"), book("y", "Dune")])],
       gemini: null,
@@ -137,5 +137,46 @@ describe("suggest in fanfic mode", () => {
     await suggest("fanfic", "two modes", { gemini: gemini(async () => [fic]) })
     expect(isCached("fanfic", "two modes")).toBe(true)
     expect(isCached("catalog", "two modes")).toBe(false)
+  })
+})
+
+describe("suggest, paid and duplicate work", () => {
+  it("keeps one suggestion per DOI across catalogs", async () => {
+    const crossref = candidate({
+      id: "crossref:10.1/A",
+      source: "crossref",
+      kind: "paper",
+      title: "Same Paper",
+      doi: "10.1/A",
+    })
+    const openalex = {
+      ...crossref,
+      id: "openalex:W1",
+      source: "openalex" as const,
+      doi: " 10.1/a ",
+    }
+    const found = await suggest("catalog", "same paper dedupe", {
+      sources: [source([crossref]), source([openalex])],
+    })
+    expect(found.map((item) => item.id)).toEqual(["crossref:10.1/A"])
+  })
+
+  it("lets a started fanfic search finish and caches it when the reader moves on", async () => {
+    const fic = candidate({
+      id: "web:2",
+      source: "web",
+      kind: "fanfic",
+      title: "Kept",
+    })
+    const signals: AbortSignal[] = []
+    const ai = gemini(async (_query, signal) => {
+      signals.push(signal)
+      return [fic]
+    })
+    const moved = new AbortController()
+    moved.abort()
+    await suggest("fanfic", "moved on", { gemini: ai, signal: moved.signal })
+    expect(signals[0].aborted).toBe(false)
+    expect(isCached("fanfic", "moved on")).toBe(true)
   })
 })

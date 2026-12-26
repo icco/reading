@@ -37,8 +37,10 @@ function ao3Work(url: string): string | null {
   return work ? work[1] : null
 }
 
+const worksList = z.object({ works: z.array(z.unknown()) })
+
 export function parseFanfic(body: unknown): Candidate[] {
-  const parsed = z.object({ works: z.array(z.unknown()) }).safeParse(body)
+  const parsed = worksList.safeParse(body)
   if (!parsed.success) return []
   const seen = new Set<string>()
   return parsed.data.works.flatMap((item) => {
@@ -111,7 +113,11 @@ export function geminiFromEnv(env: Env = process.env): Gemini | null {
           responseJsonSchema: fanficJsonSchema,
         },
       })
-      return parseFanfic(jsonIn(response.text))
+      const body = jsonIn(response.text)
+      if (!worksList.safeParse(body).success) {
+        throw new Error("Gemini answered without a works list")
+      }
+      return parseFanfic(body)
     },
   }
 }
