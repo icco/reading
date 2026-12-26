@@ -259,6 +259,9 @@ test("a name from before the name rule still has its page", async ({
   })
   const response = await page.goto("/readers/ada%20lovelace")
   expect(response?.status()).toBe(200)
+  // The name is decoded once: an escaped escape is a different name.
+  const twice = await page.request.get("/readers/ada%2520lovelace")
+  expect(twice.status()).toBe(404)
   await expect(
     page.getByRole("heading", { level: 1, name: "Ada Lovelace's reading log" })
   ).toBeVisible()

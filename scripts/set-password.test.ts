@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 
+import { eq, sql } from "drizzle-orm"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { readers, sessions } from "../src/lib/db/schema"
@@ -24,7 +25,10 @@ interface Result {
 function run(
   command: string,
   args: string[],
-  input: (write: (text: string) => void, output: () => string) => void,
+  input: (
+    write: (text: string) => void,
+    output: () => string
+  ) => void | Promise<void>,
   env: NodeJS.ProcessEnv = process.env
 ): Promise<Result> {
   return new Promise((resolve, reject) => {
@@ -35,13 +39,30 @@ function run(
     child.stderr.on("data", (chunk) => (stderr += chunk))
     child.on("error", reject)
     child.on("close", (code) => resolve({ code, stdout, stderr }))
-    input(
-      (text) => child.stdin.write(text),
-      () => stdout + stderr
-    )
-    if (!child.stdin.writableEnded && command === process.execPath)
-      child.stdin.end()
+    Promise.resolve(
+      input(
+        (text) => child.stdin.write(text),
+        () => stdout + stderr
+      )
+    ).then(() => {
+      if (!child.stdin.writableEnded && command === process.execPath)
+        child.stdin.end()
+    }, reject)
   })
+}
+
+// Resolves once the command has looked the name up and waits for the password.
+async function lookedUp() {
+  const lookup = "%SELECT id FROM readers WHERE lower(name)%"
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const waiting = await db.execute(sql`
+      SELECT 1 FROM pg_stat_activity
+      WHERE pid <> pg_backend_pid() AND state = 'idle' AND query LIKE ${lookup}
+    `)
+    if (waiting.length > 0) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error("set-password never looked the name up")
 }
 
 function setPassword(
@@ -104,6 +125,57 @@ describe("set-password", () => {
     expect(await verifyPassword(second, updated.passwordHash)).toBe(true)
     expect(await verifyPassword(first, updated.passwordHash)).toBe(false)
     expect(await db.select().from(sessions)).toEqual([])
+  })
+
+  it("leaves alone a reader who took the name while the password was typed", async () => {
+    const result = await run(
+      process.execPath,
+      [script, "Ada"],
+      async (write) => {
+        await lookedUp()
+        const theirs = await addReader(db, "ada", "theirs")
+        await db.insert(sessions).values({
+          tokenHash: "abc",
+          readerId: theirs.id,
+          expiresAt: new Date(Date.now() + 60_000),
+        })
+        write(`${first}\n`)
+      }
+    )
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "Someone took the name Ada while you were typing. Nothing was changed.\n",
+    })
+    const rows = await db.select().from(readers)
+    expect(rows.map((row) => [row.name, row.passwordHash])).toEqual([
+      ["ada", "theirs"],
+    ])
+    expect(await db.select().from(sessions)).toHaveLength(1)
+  })
+
+  it("leaves alone a reader who replaced the one it looked up", async () => {
+    const old = await addReader(db, "Ada", "old")
+    const result = await run(
+      process.execPath,
+      [script, "Ada"],
+      async (write) => {
+        await lookedUp()
+        await db.delete(readers).where(eq(readers.id, old.id))
+        await addReader(db, "Ada", "theirs")
+        write(`${second}\n`)
+      }
+    )
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "Ada was deleted while you were typing. Nothing was changed.\n",
+    })
+    const rows = await db.select().from(readers)
+    expect(rows.map((row) => [row.name, row.passwordHash])).toEqual([
+      ["Ada", "theirs"],
+    ])
   })
 
   it("finds a reader whatever the case of the name", async () => {
