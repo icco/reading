@@ -49,7 +49,7 @@ The message: plain text, subject "Reset your password for Reading Log". It greet
 
 The link opens `/reset?token=...`, which shows "Choose a new password", names the reader whose log it is for, and asks for the new password twice with a button "Change password". Opening the page changes nothing. A link that is unknown, used or older than one hour shows "This link no longer works" with a link back to the Forgot password page.
 
-After the change nobody is signed in. The reader lands on the sign-in page, which says "Your password is changed. Sign in."
+After the change nobody is signed in, also when another reader was signed in in that browser. The reader lands on the sign-in page, which says "Your password is changed. Sign in."
 
 When mail is not configured: the Forgot password page says "Password reset is not available for now" and shows no form.
 
@@ -62,7 +62,7 @@ When mail is not configured: the Forgot password page says "Password reset is no
 - Resetting the password removes all of the reader's reset links and pending address links and ends all of their sessions, in one transaction with the new password hash.
 - A reset link also stops working when the reader changes their password on the Account page, and when they confirm an address, because the link was mailed to the address before it.
 - The new password follows the rules used everywhere else: 12 characters at least, the site's maximum at most, typed twice.
-- A reset clears the count of failed sign-ins for that reader from the client that made it (my call). A reader who was locked out by wrong guesses, the usual road to this page, can then sign in at once.
+- A reset clears the count of failed sign-ins for that reader from the client that made it (my call). A reader who was locked out by wrong guesses, the usual road to this page, can then sign in at once from that client. A count held against another client runs out in fifteen minutes as before.
 - Limits, in memory like the existing ones: five requests an hour per client address, counted first and whatever address is typed. Each request then counts against the existing mail limits of three an hour to one address and sixty for the site, whether or not the address has an account. The limit of three an hour for one reader is counted when there is one. Past any of them nothing is sent.
 - Links are built from the site's canonical origin in `src/lib/site.ts`, never from the request.
 - The reset page is kept out of search and sends no referrer, as the confirm page does.
