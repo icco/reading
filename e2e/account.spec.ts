@@ -16,7 +16,7 @@ import { linkIn, test } from "./mail"
 const PRIVATE = "Your reading log is private. Only you can see it."
 const PUBLIC = "Your reading log is public at"
 
-function count(table: "readers" | "works" | "readings" | "notes" | "sessions") {
+function count(table: "readers" | "entries" | "sessions") {
   return withDatabase(async (sql) => {
     const [{ count }] = await sql`
       SELECT count(*)::int AS count FROM ${sql(table)}`
@@ -171,7 +171,7 @@ test("deleting an account needs the password", async ({ page }) => {
   )
   await expect(page.getByText("Signed in as Ada.")).toBeVisible()
   expect(await count("readers")).toBe(2)
-  expect(await count("works")).toBe(1)
+  expect(await count("entries")).toBe(1)
 })
 
 test("a link sent to a mistyped address confirms it and lets nobody into the log", async ({
@@ -225,14 +225,12 @@ test("a reader deletes their account and everything in it", async ({
     title: "Kindred",
     author: "Octavia E. Butler",
     finished: "2024-03-02",
+    notes: "Dana deserved better.",
   })
   await openEntry(page, "Kindred")
-  await page.getByText("Add a note", { exact: true }).click()
-  await page.getByLabel("New note").fill("Dana deserved better.")
-  await page.getByRole("button", { name: "Save note" }).click()
   await expect(page.getByRole("article")).toContainText("Dana")
   expect((await request.get("/readers/grace")).status()).toBe(200)
-  expect(await count("notes")).toBe(1)
+  expect(await count("entries")).toBe(2)
 
   await page.goto("/account")
   await confirmDelete(page, passwords.Grace)
@@ -240,11 +238,9 @@ test("a reader deletes their account and everything in it", async ({
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
 
   expect((await request.get("/readers/grace")).status()).toBe(404)
-  // Ada and her one work are all that is left.
+  // Ada and her one entry are all that is left.
   expect(await count("readers")).toBe(1)
-  expect(await count("works")).toBe(1)
-  expect(await count("readings")).toBe(1)
-  expect(await count("notes")).toBe(0)
+  expect(await count("entries")).toBe(1)
 
   await other.goto("/account")
   await expect(other).toHaveURL(/\/login\?next=%2Faccount$/)

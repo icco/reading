@@ -2,24 +2,12 @@ import { spawn } from "node:child_process"
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { notes, readers, readings, sessions, works } from "../src/lib/db/schema"
-import { addReader, resetDb, testDb } from "../src/lib/db/testing"
-import { addNote } from "../src/lib/notes"
+import { entries, readers, sessions } from "../src/lib/db/schema"
+import { addReader, entryInput, resetDb, testDb } from "../src/lib/db/testing"
+import { addEntry } from "../src/lib/entries"
 import { createSession } from "../src/lib/sessions"
-import { addWorkWithReading } from "../src/lib/works"
 
 const db = testDb()
-const none = { startedOn: null, finishedOn: null }
-const book = {
-  title: "The Dispossessed",
-  creators: "Ursula K. Le Guin",
-  url: null,
-  isbn: null,
-  venue: null,
-  doi: null,
-  fandom: null,
-  wordCount: null,
-}
 
 beforeEach(() => resetDb(db))
 afterAll(() => db.$client.end())
@@ -49,14 +37,13 @@ function deleteReader(
   })
 }
 
-// A reader with the given number of entries, a note on the first and a session.
+// A reader with the given number of entries, notes on the first and a session.
 async function withLog(name: string, entryCount: number) {
   const reader = await addReader(db, name)
-  const { readingId } = await addWorkWithReading(db, reader.id, book, none)
+  await addEntry(db, reader.id, entryInput({ notes: `a note by ${name}` }))
   for (let i = 1; i < entryCount; i++) {
-    await addWorkWithReading(db, reader.id, book, none)
+    await addEntry(db, reader.id, entryInput())
   }
-  await addNote(db, reader.id, readingId, `a note by ${name}`)
   await createSession(db, reader.id)
   return reader
 }
@@ -64,9 +51,7 @@ async function withLog(name: string, entryCount: number) {
 async function left() {
   return {
     readers: (await db.select().from(readers)).map((row) => row.name),
-    works: (await db.select().from(works)).length,
-    readings: (await db.select().from(readings)).length,
-    notes: (await db.select().from(notes)).map((row) => row.body),
+    entries: (await db.select().from(entries)).map((row) => row.notes),
     sessions: (await db.select().from(sessions)).length,
   }
 }
@@ -78,14 +63,12 @@ describe("delete-reader", () => {
     const result = await deleteReader(["ada"])
     expect(result).toEqual({
       code: 0,
-      stdout: "Deleted Ada: 2 works, 2 readings, 1 note\n",
+      stdout: "Deleted Ada: 2 entries\n",
       stderr: "",
     })
     expect(await left()).toEqual({
       readers: ["Grace"],
-      works: 1,
-      readings: 1,
-      notes: ["a note by Grace"],
+      entries: ["a note by Grace"],
       sessions: 1,
     })
   })
@@ -93,7 +76,7 @@ describe("delete-reader", () => {
   it("removes a reader who has nothing", async () => {
     await addReader(db, "Ada")
     const result = await deleteReader(["Ada"])
-    expect(result.stdout).toBe("Deleted Ada: 0 works, 0 readings, 0 notes\n")
+    expect(result.stdout).toBe("Deleted Ada: 0 entries\n")
     expect(await db.select().from(readers)).toEqual([])
   })
 
@@ -101,9 +84,7 @@ describe("delete-reader", () => {
     await addReader(db, "Ada Lovelace")
     await addReader(db, "Ada")
     const result = await deleteReader(["ada lovelace"])
-    expect(result.stdout).toBe(
-      "Deleted Ada Lovelace: 0 works, 0 readings, 0 notes\n"
-    )
+    expect(result.stdout).toBe("Deleted Ada Lovelace: 0 entries\n")
     expect((await left()).readers).toEqual(["Ada"])
   })
 
@@ -118,7 +99,7 @@ describe("delete-reader", () => {
     expect((await left()).readers).toEqual(["Ada"])
     expect((await deleteReader(["%"])).code).toBe(1)
     expect((await deleteReader(["a%"])).code).toBe(1)
-    expect((await left()).works).toBe(1)
+    expect((await left()).entries).toHaveLength(1)
   })
 
   it("refuses to run without a name", async () => {

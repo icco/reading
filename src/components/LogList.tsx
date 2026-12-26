@@ -1,25 +1,22 @@
 import type { ReactNode } from "react"
 
-import type { Note } from "@/lib/notes"
-import type { LogEntry } from "@/lib/works"
+import type { Entry as PublicEntry, OwnEntry } from "@/lib/entries"
 import { groupByYear } from "@/lib/years"
 
 import { Entry } from "./Entry"
 
-type NotesByReading = Map<number, Note[]>
+type Rows = (PublicEntry | OwnEntry)[]
 
 function LogSection({
   id,
   title,
   count,
   rows,
-  notes,
 }: {
   id: string
   title: string
   count?: string
-  rows: LogEntry[]
-  notes: NotesByReading | null
+  rows: Rows
 }) {
   return (
     <section aria-labelledby={id} className="mt-10">
@@ -31,11 +28,7 @@ function LogSection({
       </div>
       <ul>
         {rows.map((row) => (
-          <Entry
-            key={row.workId}
-            entry={row}
-            notes={notes && (notes.get(row.readingId) ?? [])}
-          />
+          <Entry key={row.id} entry={row} />
         ))}
       </ul>
     </section>
@@ -44,12 +37,9 @@ function LogSection({
 
 export function LogList({
   rows,
-  notes,
   empty,
 }: {
-  rows: LogEntry[]
-  // null for everyone but the log's owner.
-  notes: Note[] | null
+  rows: Rows
   // Shown after "Nothing here yet." when there are no rows.
   empty?: ReactNode
 }) {
@@ -57,16 +47,10 @@ export function LogList({
     return <p className="mt-10">Nothing here yet.{empty && <> {empty}</>}</p>
   }
   const { current, years } = groupByYear(rows)
-  const byReading = notes && Map.groupBy(notes, (note) => note.readingId)
   return (
     <>
       {current.length > 0 && (
-        <LogSection
-          id="reading-now"
-          title="Reading now"
-          rows={current}
-          notes={byReading}
-        />
+        <LogSection id="reading-now" title="Reading now" rows={current} />
       )}
       {years.map((group) => (
         <LogSection
@@ -75,7 +59,6 @@ export function LogList({
           title={String(group.year)}
           count={`${group.rows.length} read`}
           rows={group.rows}
-          notes={byReading}
         />
       ))}
     </>

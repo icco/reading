@@ -1,58 +1,34 @@
-import { addNote, deleteEntry, updateEntry } from "@/app/readers/[name]/actions"
+import { deleteEntry, updateEntry } from "@/app/readers/[name]/actions"
+import type { Entry as PublicEntry, OwnEntry } from "@/lib/entries"
 import { describeDates, formatDay } from "@/lib/format"
-import type { Note } from "@/lib/notes"
 import { valuesOfEntry } from "@/lib/work-form"
-import type { LogEntry } from "@/lib/works"
 
-import { ActionForm } from "./ActionForm"
-import { Field } from "./Field"
-import { NoteItem } from "./NoteItem"
+import { Markdown } from "./Markdown"
 import { SubmitButton } from "./SubmitButton"
 import { WorkFacts } from "./WorkFacts"
 import { WorkForm } from "./WorkForm"
 
-function OwnerTools({ entry, notes }: { entry: LogEntry; notes: Note[] }) {
+function OwnerTools({ entry }: { entry: OwnEntry }) {
   return (
     <>
-      {notes.map((note) => (
-        <NoteItem key={note.id} note={note} />
-      ))}
-      <details>
-        <summary className="cursor-pointer">Add a note</summary>
-        <ActionForm action={addNote} className="mt-3 flex flex-col gap-3">
-          <input type="hidden" name="readingId" value={entry.readingId} />
-          <Field
-            label="New note"
-            hint="Markdown works. Only you can see your notes."
-          >
-            <textarea
-              name="body"
-              required
-              maxLength={20000}
-              rows={6}
-              className="textarea w-full"
-            />
-          </Field>
-          <div>
-            <SubmitButton className="btn btn-primary btn-sm">
-              Save note
-            </SubmitButton>
-          </div>
-        </ActionForm>
-      </details>
+      {entry.notes && (
+        <article className="rounded-box bg-base-200 p-3">
+          <Markdown>{entry.notes}</Markdown>
+        </article>
+      )}
       <details>
         <summary className="cursor-pointer">Edit</summary>
         <WorkForm
           action={updateEntry}
           initial={valuesOfEntry(entry)}
           submitLabel="Save"
-          workId={entry.workId}
+          entryId={entry.id}
         />
       </details>
       <details>
         <summary className="cursor-pointer">Delete</summary>
         <form action={deleteEntry} className="mt-3 flex flex-col gap-3">
-          <input type="hidden" name="workId" value={entry.workId} />
+          <input type="hidden" name="entryId" value={entry.id} />
           <p>This also removes your notes on it.</p>
           <div>
             <SubmitButton className="btn btn-error btn-sm">
@@ -65,14 +41,8 @@ function OwnerTools({ entry, notes }: { entry: LogEntry; notes: Note[] }) {
   )
 }
 
-export function Entry({
-  entry,
-  notes,
-}: {
-  entry: LogEntry
-  // null for everyone but the log's owner: notes are only loaded for them.
-  notes: Note[] | null
-}) {
+// An entry with notes is the viewer's own: only listOwnEntries returns them.
+export function Entry({ entry }: { entry: PublicEntry | OwnEntry }) {
   return (
     <li className="border-b border-base-200">
       <details>
@@ -92,7 +62,7 @@ export function Entry({
         <div className="flex flex-col gap-3 pt-1 pb-6 text-sm">
           <p>{describeDates(entry)}</p>
           <WorkFacts work={entry} />
-          {notes && <OwnerTools entry={entry} notes={notes} />}
+          {"notes" in entry && <OwnerTools entry={entry} />}
         </div>
       </details>
     </li>

@@ -38,7 +38,7 @@ export async function addReader(name: string, password: string): Promise<void> {
 // Empties the database and creates the readers. Ids are not started over,
 // because the mail limit per reader counts by id.
 export async function resetDatabase(): Promise<void> {
-  await withDatabase((sql) => sql`TRUNCATE readers, works CASCADE`)
+  await withDatabase((sql) => sql`TRUNCATE readers CASCADE`)
   for (const [name, password] of Object.entries(passwords)) {
     await addReader(name, password)
   }
@@ -83,6 +83,7 @@ export interface NewWork {
   author?: string
   started?: string
   finished?: string
+  notes?: string
 }
 
 export async function fillWork(page: Page, work: NewWork) {
@@ -90,6 +91,7 @@ export async function fillWork(page: Page, work: NewWork) {
   if (work.author) await page.getByLabel("Author").fill(work.author)
   if (work.started) await page.getByLabel("Started").fill(work.started)
   if (work.finished) await page.getByLabel("Finished").fill(work.finished)
+  if (work.notes) await page.getByLabel("Notes").fill(work.notes)
 }
 
 // The add page starts with a title; this skips to the full form.

@@ -3,7 +3,13 @@ import { createHash } from "node:crypto"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
 import { emailTokens, readers } from "./db/schema"
-import { addReader, addUnconfirmedReader, resetDb, testDb } from "./db/testing"
+import {
+  addReader,
+  addUnconfirmedReader,
+  entryInput,
+  resetDb,
+  testDb,
+} from "./db/testing"
 import {
   confirmEmail,
   createEmailToken,
@@ -12,9 +18,9 @@ import {
   findEmailToken,
   releaseStaleName,
 } from "./email-tokens"
+import { addEntry } from "./entries"
 import { createPasswordToken, findPasswordToken } from "./password-tokens"
 import { deleteReader, findReaderEmail } from "./readers"
-import { addWorkWithReading } from "./works"
 
 const db = testDb()
 const HOUR = 3_600_000
@@ -25,21 +31,7 @@ beforeEach(() => resetDb(db))
 afterAll(() => db.$client.end())
 
 function addKindred(readerId: number) {
-  return addWorkWithReading(
-    db,
-    readerId,
-    {
-      title: "Kindred",
-      creators: "",
-      url: null,
-      isbn: null,
-      venue: null,
-      doi: null,
-      fandom: null,
-      wordCount: null,
-    },
-    { startedOn: null, finishedOn: null }
-  )
+  return addEntry(db, readerId, entryInput({ title: "Kindred" }))
 }
 
 function names() {
@@ -236,7 +228,7 @@ describe("a name", () => {
     expect(await names()).toEqual(["Mary"])
   })
 
-  it("is kept when its reader owns a work", async () => {
+  it("is kept when its reader has an entry", async () => {
     const mary = await addUnconfirmedReader(db, "Mary")
     await addKindred(mary.id)
     await createEmailToken(db, mary.id, "mary@example.com", now)

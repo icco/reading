@@ -1,7 +1,7 @@
 import { and, eq, exists, gt, isNull, notExists, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { emailTokens, passwordTokens, readers, works } from "./db/schema"
+import { emailTokens, entries, passwordTokens, readers } from "./db/schema"
 import type { Reader } from "./readers"
 import { digest, newToken, usable } from "./tokens"
 
@@ -112,7 +112,7 @@ export async function confirmEmail(
 }
 
 // Frees a name held by a sign-up that was never confirmed: no address, no
-// works, and a link that has run out. A reader from before addresses has no
+// entries, and a link that has run out. A reader from before addresses has no
 // link until they ask for one, so this never removes them untouched.
 export async function releaseStaleName(
   db: Db,
@@ -132,9 +132,9 @@ export async function releaseStaleName(
       and(eq(emailTokens.readerId, readers.id), gt(emailTokens.expiresAt, now))
     )
   const owned = db
-    .select({ id: works.id })
-    .from(works)
-    .where(eq(works.readerId, readers.id))
+    .select({ id: entries.id })
+    .from(entries)
+    .where(eq(entries.readerId, readers.id))
   const released = await db
     .delete(readers)
     .where(

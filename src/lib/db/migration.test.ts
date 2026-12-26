@@ -31,7 +31,7 @@ let sql: postgres.Sql
 let created = false
 let first = ""
 
-// The schema as the first release left it, holding rows two readers share.
+// The schema as the first release left it, holding rows from before entries.
 beforeAll(async () => {
   await admin.unsafe(`CREATE DATABASE ${name}`)
   created = true
@@ -85,95 +85,29 @@ afterAll(async () => {
 
 function state() {
   return Promise.all([
-    sql`SELECT name, is_public FROM readers ORDER BY name`,
-    sql`SELECT w.id, w.title, r.name AS reader FROM works w JOIN readers r ON r.id = w.reader_id ORDER BY w.id`,
-    sql`SELECT g.id, g.work_id, r.name AS reader FROM readings g JOIN readers r ON r.id = g.reader_id ORDER BY g.id`,
-    sql`SELECT reading_id, body FROM notes ORDER BY id`,
+    sql`SELECT name, is_public, email FROM readers ORDER BY name`,
+    sql`SELECT * FROM entries`,
   ])
 }
 
-describe("moving a shared log to one log per reader", () => {
-  it("makes every reader who was there public", async () => {
+describe("moving from the first release to one table of entries", () => {
+  it("keeps every reader who was there, public and with no address", async () => {
     const [readers] = await state()
-    expect(readers.map((row) => [row.name, row.is_public])).toEqual([
-      ["Ada", true],
-      ["Edsger", true],
-      ["Grace", true],
+    expect(readers.map((row) => [row.name, row.is_public, row.email])).toEqual([
+      ["Ada", true, null],
+      ["Edsger", true, null],
+      ["Grace", true, null],
     ])
   })
 
-  it("gives the work to whoever logged it first and each other reader a copy", async () => {
-    const [, works] = await state()
-    expect(works.map((row) => ({ ...row }))).toEqual([
-      { id: 1, title: "The Dispossessed", reader: "Ada" },
-      { id: 2, title: "Piranesi", reader: "Grace" },
-      { id: 4, title: "Kindred", reader: "Ada" },
-      { id: 5, title: "The Dispossessed", reader: "Grace" },
-      { id: 6, title: "Kindred", reader: "Grace" },
-      { id: 7, title: "The Dispossessed", reader: "Ada" },
-      { id: 8, title: "The Dispossessed", reader: "Ada" },
-    ])
-    const [copy] = await sql`SELECT * FROM works WHERE id = 5`
-    expect(copy).toMatchObject({
-      creators: "Ursula K. Le Guin",
-      isbn: "9780061054884",
-    })
-  })
-
-  it("keeps each reading and its notes with its reader", async () => {
-    const [, , readings, notes] = await state()
-    expect(readings.map((row) => ({ ...row }))).toEqual([
-      { id: 1, work_id: 1, reader: "Ada" },
-      { id: 2, work_id: 5, reader: "Grace" },
-      { id: 3, work_id: 7, reader: "Ada" },
-      { id: 4, work_id: 2, reader: "Grace" },
-      { id: 5, work_id: 6, reader: "Grace" },
-      { id: 6, work_id: 4, reader: "Ada" },
-      { id: 7, work_id: 8, reader: "Ada" },
-    ])
-    expect(notes.map((row) => ({ ...row }))).toEqual([
-      { reading_id: 1, body: "Anarres" },
-      { reading_id: 2, body: "Urras" },
-      { reading_id: 3, body: "Again" },
-    ])
-  })
-
-  it("splits a work read more than once into one work per reading", async () => {
-    const [first, ...copies] = await sql`
-      SELECT id, title, creators, url, isbn, venue, doi, fandom, word_count
-      FROM works WHERE id IN (1, 7, 8) ORDER BY id`
-    expect(copies).toHaveLength(2)
-    for (const copy of copies) expect({ ...copy, id: 1 }).toEqual({ ...first })
-    const dates = await sql`
-      SELECT work_id, finished_on::text FROM readings
-      WHERE work_id IN (1, 7, 8) ORDER BY work_id`
-    expect(dates.map((row) => [row.work_id, row.finished_on])).toEqual([
-      [1, "2025-06-01"],
-      [7, "2026-01-05"],
-      [8, "2026-08-09"],
-    ])
-  })
-
-  it("drops a work that nobody read", async () => {
-    const [, works] = await state()
-    expect(works.map((row) => row.title)).not.toContain("Orphan")
-    expect(works).toHaveLength(7)
-  })
-
-  it("gives a reader from before no address", async () => {
-    const rows = await sql`SELECT name, email FROM readers ORDER BY name`
-    expect(rows.map((row) => [row.name, row.email])).toEqual([
-      ["Ada", null],
-      ["Edsger", null],
-      ["Grace", null],
-    ])
-  })
-
-  it("leaves no helper or kind column behind", async () => {
-    const columns = await sql`
-      SELECT column_name FROM information_schema.columns
-      WHERE table_name = 'works' AND column_name IN ('copied_from', 'split_from', 'kind')`
-    expect(columns).toHaveLength(0)
+  it("replaces the works, readings and notes with an empty table of entries", async () => {
+    const [, entries] = await state()
+    expect(entries).toEqual([])
+    const old = await sql`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name IN ('works', 'readings', 'notes')`
+    expect(old).toEqual([])
   })
 
   it("changes nothing when applied again", async () => {

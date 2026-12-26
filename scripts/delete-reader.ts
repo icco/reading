@@ -5,14 +5,10 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function counted(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`
-}
-
 const name = (process.argv[2] ?? "").trim()
 if (!name) {
   fail(
-    "Usage: delete-reader <name>\nRemoves the reader with their works, readings, notes and sessions."
+    "Usage: delete-reader <name>\nRemoves the reader with their entries and sessions."
   )
 }
 const url = process.env.DATABASE_URL
@@ -20,9 +16,7 @@ if (!url) fail("DATABASE_URL is not set.")
 
 interface Removed {
   name: string
-  works: number
-  readings: number
-  notes: number
+  entries: number
 }
 
 const sql = postgres(url, { max: 1, onnotice: () => {} })
@@ -33,12 +27,7 @@ try {
     `
     if (!reader) return null
     const [counts] = await tx<Omit<Removed, "name">[]>`
-      SELECT
-        (SELECT count(*)::int FROM works WHERE reader_id = ${reader.id}) AS works,
-        (SELECT count(*)::int FROM readings WHERE reader_id = ${reader.id}) AS readings,
-        (SELECT count(*)::int FROM notes
-          JOIN readings ON readings.id = notes.reading_id
-          WHERE readings.reader_id = ${reader.id}) AS notes
+      SELECT count(*)::int AS entries FROM entries WHERE reader_id = ${reader.id}
     `
     // The database removes what the reader owns, and their sessions, with them.
     await tx`DELETE FROM readers WHERE id = ${reader.id}`
@@ -46,7 +35,7 @@ try {
   })
   if (!removed) throw new Error(`No reader named ${name}.`)
   console.log(
-    `Deleted ${removed.name}: ${counted(removed.works, "work")}, ${counted(removed.readings, "reading")}, ${counted(removed.notes, "note")}`
+    `Deleted ${removed.name}: ${removed.entries} ${removed.entries === 1 ? "entry" : "entries"}`
   )
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
