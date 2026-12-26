@@ -29,14 +29,14 @@ describe("suggest", () => {
   it("merges every source, sharing slots between them", async () => {
     const sources = [
       source([book("b1", "Children of Dune"), book("b2", "Dune")]),
-      source([paper("p1", "Dune ecology")]),
+      source([paper("p1", "Ecology of Dune")]),
     ]
-    const found = await suggest("dune merge", {
+    const found = await suggest("dune", {
       sources,
     })
     expect(found.map((item) => item.id)).toEqual(["b2", "b1", "p1"])
-    const exact = await suggest("Dune", {
-      sources: [source([book("x", "Dune Messiah"), book("y", "Dune")])],
+    const exact = await suggest("Dune M", {
+      sources: [source([book("x", "The Dune Man"), book("y", "Dune M")])],
     })
     expect(exact.map((item) => item.id)).toEqual(["y", "x"])
   })

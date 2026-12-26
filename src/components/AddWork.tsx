@@ -10,8 +10,8 @@ import {
   type WorkValues,
 } from "@/lib/work-form"
 
+import { QuickAdd } from "./QuickAdd"
 import { WorkForm } from "./WorkForm"
-import { WorkSearch } from "./WorkSearch"
 
 export function AddWork({ action }: { action: WorkFormAction }) {
   const [initial, setInitial] = useState<WorkValues | null>(null)
@@ -33,19 +33,14 @@ export function AddWork({ action }: { action: WorkFormAction }) {
     )
   }
   return (
-    <WorkSearch
+    <QuickAdd
+      action={action}
       onPick={(candidate) =>
         setInitial(valuesOfCandidate(candidate, localDay(new Date())))
       }
-      onFanfic={(title) =>
-        setInitial({
-          ...emptyWork(),
-          kind: "fanfic",
-          title,
-          finishedOn: localDay(new Date()),
-        })
+      onDetails={(title, kind) =>
+        setInitial({ ...emptyWork(), title, ...(kind && { kind }) })
       }
-      onManual={(title) => setInitial({ ...emptyWork(), title })}
     />
   )
 }

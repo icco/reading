@@ -5,19 +5,24 @@ export const MAX_SUGGESTIONS = 5
 function comparable(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
-    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\p{M}'’]/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
 }
+
+const NO_MATCH = 4
 
 function tier(wanted: string, item: Candidate): number {
   const title = comparable(item.title)
   if (title === wanted) return 0
   if (title.startsWith(wanted)) return 1
   const words = comparable(`${item.title} ${item.creators}`).split(" ")
-  if (wanted.split(" ").every((word) => words.includes(word))) return 2
+  const typed = wanted.split(" ")
+  if (typed.every((part) => words.some((word) => word.startsWith(part))))
+    return 2
   if (title && wanted.startsWith(`${title} `)) return 3
-  return 4
+  return NO_MATCH
 }
 
 // Within a tier, take each catalog's best in turn, so one catalog cannot fill every slot.
@@ -39,6 +44,7 @@ export function fallbackOrder(
         source: sources.indexOf(item.source),
       }
     })
+    .filter((ranked) => ranked.tier < NO_MATCH)
     .sort((a, b) => a.tier - b.tier || a.turn - b.turn || a.source - b.source)
     .slice(0, MAX_SUGGESTIONS)
     .map(({ item }) => item)

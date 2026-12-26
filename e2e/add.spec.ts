@@ -24,6 +24,89 @@ function today(page: Page): Promise<string> {
   })
 }
 
+function kind(page: Page, name: "Book" | "Paper" | "Fanfic") {
+  return page.getByRole("radio", { name })
+}
+
+test("a title and a kind are enough to log a work as finished today", async ({
+  page,
+}) => {
+  await box(page).fill("Meant to Be Yours")
+  await kind(page, "Fanfic").check()
+  await kind(page, "Fanfic").press("Enter")
+  await expect(page).toHaveURL(/\/works\/\d+$/)
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Meant to Be Yours" })
+  ).toBeVisible()
+  await expect(main).toContainText("Fanfic")
+  const day = await page.evaluate(() =>
+    new Date().toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
+  )
+  await expect(main).toContainText(day)
+})
+
+test("Enter logs the typed title when no suggestion is highlighted", async ({
+  page,
+}) => {
+  await kind(page, "Book").check()
+  await box(page).fill("earthsea")
+  await expect(page.getByRole("option")).toHaveCount(2)
+  await box(page).press("Enter")
+  await expect(
+    page.getByRole("heading", { level: 1, name: "earthsea" })
+  ).toBeVisible()
+})
+
+test("logging asks for a kind first", async ({ page }) => {
+  await box(page).fill("No Kind Yet")
+  await box(page).press("Enter")
+  await expect(page.locator("input[type=radio]:invalid")).toHaveCount(3)
+  await expect(page).toHaveURL(/\/add$/)
+})
+
+test("a refused title keeps the kind that was picked", async ({ page }) => {
+  await box(page).fill("   ")
+  await kind(page, "Paper").check()
+  await page.getByRole("button", { name: "Add to the log" }).click()
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Give it a title."
+  )
+  await expect(kind(page, "Paper")).toBeChecked()
+})
+
+test("Add details first opens the form with the title and kind", async ({
+  page,
+}) => {
+  await box(page).fill("Something Rare")
+  await kind(page, "Fanfic").check()
+  await page.getByRole("button", { name: "Add details first" }).click()
+  await expect(page.getByLabel("Title")).toHaveValue("Something Rare")
+  await expect(page.getByLabel("Kind")).toHaveValue("fanfic")
+  await expect(page.getByLabel("Finished")).toHaveValue("")
+})
+
+test("a title with no match shows no list", async ({ page }) => {
+  const answered = page.waitForResponse(/\/add\/lookup\?/)
+  await box(page).fill("nothing anywhere")
+  await answered
+  await expect(page.getByRole("listbox")).toHaveCount(0)
+  await expect(page.getByRole("status")).toHaveCount(0)
+})
+
+test("picking Fanfic hides book and paper suggestions", async ({ page }) => {
+  await box(page).fill("earthsea")
+  await expect(page.getByRole("option")).toHaveCount(2)
+  await kind(page, "Fanfic").check()
+  await expect(page.getByRole("listbox")).toHaveCount(0)
+  await kind(page, "Book").check()
+  await expect(page.getByRole("option")).toHaveCount(2)
+})
+
 test("picking a book suggestion with the keyboard fills the form", async ({
   page,
 }) => {
@@ -85,73 +168,6 @@ test("a slow answer to an older query never replaces a newer one", async ({
   await expect(page.getByRole("option", { name: /Fast Dune/ })).toBeVisible()
 })
 
-test("the highlighted row stays put when suggestions arrive", async ({
-  page,
-}) => {
-  await box(page).fill("the dispossessed")
-  await box(page).press("ArrowUp")
-  await expect(
-    page.getByRole("option", { name: "None of these" })
-  ).toHaveAttribute("aria-selected", "true")
-  await expect(page.getByRole("option").first()).toContainText(
-    "The Dispossessed"
-  )
-  await expect(
-    page.getByRole("option", { name: "None of these" })
-  ).toHaveAttribute("aria-selected", "true")
-  await box(page).press("Enter")
-  await expect(page.getByLabel("Title")).toHaveValue("the dispossessed")
-  await expect(page.getByLabel("Author")).toHaveValue("")
-})
-
-test("None of these opens the empty form with the typed title", async ({
-  page,
-}) => {
-  await box(page).fill("the dispossessed")
-  await expect(page.getByRole("option").first()).toContainText(
-    "The Dispossessed"
-  )
-  await page.getByRole("option", { name: "None of these" }).click()
-  await expect(page.getByLabel("Title")).toHaveValue("the dispossessed")
-  await expect(page.getByLabel("Author")).toHaveValue("")
-  await expect(page.getByLabel("Finished")).toHaveValue("")
-  await expect(page.getByLabel("Started")).toHaveValue("")
-})
-
-test("Fill it in yourself opens the empty form with the typed text", async ({
-  page,
-}) => {
-  await box(page).fill("Something Rare")
-  await page.getByRole("button", { name: "Fill it in yourself" }).click()
-  await expect(page.getByLabel("Title")).toHaveValue("Something Rare")
-  await expect(page.getByLabel("Finished")).toHaveValue("")
-})
-
-test("a query with no match says so and still offers None of these", async ({
-  page,
-}) => {
-  await box(page).fill("nothing anywhere")
-  await expect(page.getByRole("status")).toHaveText("No matches")
-  await expect(
-    page.getByRole("option", { name: "None of these" })
-  ).toBeVisible()
-})
-
-test("No matches waits for the search to finish", async ({ page }) => {
-  let release = () => {}
-  const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(/\/add\/lookup\?/, async (route) => {
-    await held
-    await route.fulfill({ json: { suggestions: [] } })
-  })
-  await box(page).fill("nothing held back")
-  await expect(page.getByRole("status")).toHaveText("Searching")
-  await page.waitForTimeout(1500)
-  await expect(page.getByRole("status")).toHaveText("Searching")
-  release()
-  await expect(page.getByRole("status")).toHaveText("No matches")
-})
-
 test("a search over the limit says so", async ({ page }) => {
   await page.route(/\/add\/lookup\?/, (route) =>
     route.fulfill({
@@ -165,50 +181,24 @@ test("a search over the limit says so", async ({ page }) => {
   )
 })
 
-test("searching AO3 opens its results and a fanfic form with the title", async ({
-  context,
-  page,
-}) => {
-  await context.route("https://archiveofourown.org/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<title>AO3</title>" })
-  )
-  await box(page).fill("nothing anywhere")
-  await expect(page.getByRole("status")).toHaveText("No matches")
-  await box(page).press("ArrowDown")
-  await expect(
-    page.getByRole("option", { name: "Search AO3 for “nothing anywhere”" })
-  ).toHaveAttribute("aria-selected", "true")
-  const opened = context.waitForEvent("page")
-  await box(page).press("Enter")
-  await expect(await opened).toHaveURL(
-    "https://archiveofourown.org/works/search?work_search%5Bquery%5D=nothing+anywhere"
-  )
-  await expect(page.getByLabel("Kind")).toHaveValue("fanfic")
-  await expect(page.getByLabel("Title")).toHaveValue("nothing anywhere")
-  await expect(page.getByLabel("Link")).toHaveValue("")
-  await expect(page.getByLabel("Finished")).toHaveValue(await today(page))
-})
-
 test("the form takes focus when it opens", async ({ page }) => {
   await box(page).fill("Focus Me")
-  await page.getByRole("button", { name: "Fill it in yourself" }).click()
+  await page.getByRole("button", { name: "Add details first" }).click()
   await expect(page.getByLabel("Title")).toBeFocused()
 })
 
 test("arrow keys wrap and Escape closes the list but keeps the text", async ({
   page,
 }) => {
-  await box(page).fill("the dispossessed")
+  await box(page).fill("earthsea")
   const options = page.getByRole("option")
-  await expect(options.first()).toContainText("The Dispossessed")
-  const count = await options.count()
+  await expect(options).toHaveCount(2)
   await box(page).press("ArrowUp")
-  await expect(options.nth(count - 1)).toHaveAttribute("aria-selected", "true")
-  await expect(options.nth(count - 1)).toHaveText("None of these")
+  await expect(options.nth(1)).toHaveAttribute("aria-selected", "true")
   await box(page).press("ArrowDown")
   await expect(options.first()).toHaveAttribute("aria-selected", "true")
   await box(page).press("Escape")
   await expect(box(page)).toHaveAttribute("aria-expanded", "false")
   await expect(page.getByRole("listbox")).toHaveCount(0)
-  await expect(box(page)).toHaveValue("the dispossessed")
+  await expect(box(page)).toHaveValue("earthsea")
 })

@@ -13,6 +13,14 @@ export const SLOW_MS = 1500
 
 const books: Record<string, { delay?: number; body: unknown }> = {
   "the dispossessed": { body: openlibrary },
+  earthsea: {
+    body: {
+      docs: [
+        { key: "/works/OL4W", title: "A Wizard of Earthsea" },
+        { key: "/works/OL5W", title: "Tales from Earthsea" },
+      ],
+    },
+  },
   "dune slow": {
     delay: SLOW_MS,
     body: { docs: [{ key: "/works/OL2W", title: "Slow Dune" }] },

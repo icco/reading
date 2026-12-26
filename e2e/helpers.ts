@@ -95,10 +95,10 @@ export async function fillWork(page: Page, work: NewWork) {
   if (work.finished) await page.getByLabel("Finished").fill(work.finished)
 }
 
-// The add page starts with a search box; this skips to the empty form.
+// The add page starts with a title and a kind; this skips to the full form.
 export async function openAddForm(page: Page) {
   await page.goto("/add")
-  await page.getByRole("button", { name: "Fill it in yourself" }).click()
+  await page.getByRole("button", { name: "Add details first" }).click()
   await expect(page.getByLabel("Title")).toBeVisible()
 }
 

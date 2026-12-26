@@ -40,11 +40,30 @@ describe("fallbackOrder with more than a title", () => {
     expect(fallbackOrder("dune frank herbert", list)[0].id).toBe("p")
   })
 
-  it("shares the slots between catalogs when nothing matches", () => {
+  it("leaves out results that do not match what was typed", () => {
     const list = [
-      ...Array.from({ length: 5 }, (_, i) => book(`b${i}`, `Book ${i}`)),
-      paper("p0", "Paper 0"),
-      paper("p1", "Paper 1"),
+      book("a", "Yours Truly"),
+      paper("p", "Chapters in multi-volume works"),
+    ]
+    expect(fallbackOrder("meant to be yours", list)).toEqual([])
+  })
+
+  it("matches across accents, punctuation and half-typed words", () => {
+    const list = [
+      { ...book("a", "Les Misérables"), creators: "Victor Hugo" },
+      book("b", "Spider-Man"),
+    ]
+    const ids = (query: string) =>
+      fallbackOrder(query, list).map((item) => item.id)
+    expect(ids("les miserables hu")).toEqual(["a"])
+    expect(ids("spider man")).toEqual(["b"])
+  })
+
+  it("shares the slots between catalogs when matches are equally good", () => {
+    const list = [
+      ...Array.from({ length: 5 }, (_, i) => book(`b${i}`, `Zzz ${i}`)),
+      paper("p0", "Zzz 5"),
+      paper("p1", "Zzz 6"),
     ]
     expect(fallbackOrder("zzz", list).map((item) => item.id)).toEqual([
       "b0",
