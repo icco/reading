@@ -55,7 +55,7 @@ When mail is not configured: the sign-up page says "Sign-up is closed for now", 
 - Limits, in memory like the existing ones: three messages to one address an hour, three messages for one reader an hour, and sixty messages an hour for the whole site. The sign-up limit of five attempts per client address an hour stays and is counted first.
 - A sign-up whose message cannot be sent is undone, so the name is free again, and the visitor is told to try later. The failure is logged without the address.
 - A sign-up that was never confirmed gives its name back: when someone signs up with a name held by an account that has no address, owns no works, and has a link that has expired, that account is deleted first. An account from before this change has no link until its reader asks for one, so it is never removed this way while untouched.
-- The migration signs everyone out, so accounts from before this change meet the email step at their next sign-in.
+- A session counts only while its reader has a confirmed address. Deploying this therefore signs out every account from before the change, and each meets the email step at its next sign-in.
 - Links are built from the site's canonical origin in `src/lib/site.ts`, never from the request.
 - An address is at most 254 characters and is checked for shape only. It is stored as typed, trimmed.
 
@@ -67,7 +67,7 @@ When mail is not configured: the sign-up page says "Sign-up is closed for now", 
 
 ## Settings
 
-`SMTP_HOST`, `SMTP_PORT` (587 when unset), `SMTP_USER`, `SMTP_PASSWORD` and `EMAIL_FROM`. The connection must upgrade with STARTTLS. Mail counts as configured when `SMTP_HOST` and `EMAIL_FROM` are set. The password stays server-side and out of the image.
+`SMTP_HOST`, `SMTP_PORT` (587 when unset), `SMTP_USER`, `SMTP_PASSWORD` and `EMAIL_FROM`. The connection must upgrade with STARTTLS, unless `SMTP_REQUIRE_TLS=false`, which exists only for a local test server. Mail counts as configured when `SMTP_HOST` and `EMAIL_FROM` are set. The password stays server-side and out of the image.
 
 ## Operator commands
 
