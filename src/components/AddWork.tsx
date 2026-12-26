@@ -38,9 +38,7 @@ export function AddWork({ action }: { action: WorkFormAction }) {
       onPick={(candidate) =>
         setInitial(valuesOfCandidate(candidate, localDay(new Date())))
       }
-      onDetails={(title, kind) =>
-        setInitial({ ...emptyWork(), title, ...(kind && { kind }) })
-      }
+      onDetails={(title) => setInitial({ ...emptyWork(), title })}
     />
   )
 }

@@ -4,9 +4,9 @@ import { isCached, normalizeQuery, suggest } from "./lookup"
 import { type Candidate, candidate, type Source } from "./types"
 
 const book = (id: string, title: string) =>
-  candidate({ id, source: "openlibrary", kind: "book", title })
+  candidate({ id, source: "openlibrary", title })
 const paper = (id: string, title: string) =>
-  candidate({ id, source: "crossref", kind: "paper", title })
+  candidate({ id, source: "crossref", title })
 
 function source(results: Candidate[] | null) {
   return vi.fn<Source>(async () => results)
@@ -75,7 +75,6 @@ describe("suggest, duplicate work", () => {
     const crossref = candidate({
       id: "crossref:10.1/A",
       source: "crossref",
-      kind: "paper",
       title: "Same Paper Dedupe",
       doi: "10.1/A",
     })

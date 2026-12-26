@@ -5,14 +5,11 @@ import {
   foreignKey,
   index,
   integer,
-  pgEnum,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
-
-export const workKind = pgEnum("work_kind", ["book", "paper", "fanfic"])
 
 const id = () => integer().primaryKey().generatedAlwaysAsIdentity()
 const createdAt = () =>
@@ -86,7 +83,6 @@ export const works = pgTable(
     readerId: integer("reader_id")
       .notNull()
       .references(() => readers.id, { onDelete: "cascade" }),
-    kind: workKind().notNull(),
     title: text().notNull(),
     creators: text().notNull().default(""),
     url: text(),

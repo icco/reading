@@ -9,11 +9,9 @@ import {
 } from "react"
 
 import { localDay } from "@/lib/format"
-import { type Kind, KIND_LABELS, KINDS } from "@/lib/kinds"
 import type { Candidate } from "@/lib/lookup/types"
 import type { WorkFormAction, WorkFormState } from "@/lib/work-form"
 
-import { KindBadge } from "./KindBadge"
 import { SubmitButton } from "./SubmitButton"
 
 interface Found {
@@ -41,8 +39,7 @@ async function fetchSuggestions(
 }
 
 function detail(item: Candidate): string {
-  const venue = item.kind === "paper" ? item.venue : null
-  return [item.creators, venue, item.year].filter(Boolean).join(", ")
+  return [item.creators, item.venue, item.year].filter(Boolean).join(", ")
 }
 
 export function QuickAdd({
@@ -52,7 +49,7 @@ export function QuickAdd({
 }: {
   action: WorkFormAction
   onPick(candidate: Candidate): void
-  onDetails(title: string, kind: Kind | null): void
+  onDetails(title: string): void
 }) {
   const id = useId()
   const [state, submit] = useActionState(
@@ -62,14 +59,12 @@ export function QuickAdd({
     },
     {}
   )
-  const [kind, setKind] = useState<Kind | null>(null)
   const [text, setText] = useState("")
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState<string | null>(null)
   const [found, setFound] = useState<Found | null>(null)
   const query = normalized(text)
-  // No catalog a server can search covers fanfic.
-  const searching = query.length >= 3 && kind !== "fanfic"
+  const searching = query.length >= 3
 
   useEffect(() => {
     if (!searching) return
@@ -117,12 +112,7 @@ export function QuickAdd({
   }
 
   return (
-    <form
-      action={submit}
-      // React resets the form after the action, which would clear the kind.
-      onReset={(event) => event.preventDefault()}
-      className="mt-6 flex flex-col gap-4"
-    >
+    <form action={submit} className="mt-6 flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-input`} className="text-sm font-medium">
           What did you read?
@@ -152,27 +142,10 @@ export function QuickAdd({
         />
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <fieldset className="flex gap-x-6">
-          <legend className="sr-only">Kind</legend>
-          {KINDS.map((option) => (
-            <label key={option} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="kind"
-                value={option}
-                required
-                checked={kind === option}
-                onChange={() => setKind(option)}
-                className="radio radio-sm"
-              />
-              {KIND_LABELS[option]}
-            </label>
-          ))}
-        </fieldset>
         <SubmitButton>Add to the log</SubmitButton>
         <button
           type="button"
-          onClick={() => onDetails(text.trim(), kind)}
+          onClick={() => onDetails(text.trim())}
           className="link text-sm"
         >
           Add details first
@@ -213,11 +186,10 @@ export function QuickAdd({
                   className="h-12 w-8 shrink-0 object-cover"
                 />
               )}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0">
                 <div className="font-medium">{item.title}</div>
                 <div className="text-sm opacity-70">{detail(item)}</div>
               </div>
-              <KindBadge kind={item.kind} />
             </li>
           ))}
         </ul>

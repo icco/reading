@@ -211,7 +211,6 @@ describe("a reader's visibility", () => {
 
 describe("deleting a reader", () => {
   const book = {
-    kind: "book" as const,
     title: "The Dispossessed",
     creators: "Ursula K. Le Guin",
     url: null,

@@ -62,7 +62,7 @@ async function expectHidden(page: Page) {
   for (const path of [
     "/readers/ada",
     "/readers/ADA",
-    "/readers/Ada?kind=book",
+    "/readers/Ada?from=home",
     adasWork,
     `${adasWork}/edit`,
   ]) {
@@ -268,8 +268,8 @@ test("a name from before the name rule still has its page", async ({
       INSERT INTO readers (name, password_hash, is_public)
       VALUES ('Ada Lovelace', 'unset', true) RETURNING id`
     const [work] = await sql`
-      INSERT INTO works (reader_id, kind, title)
-      VALUES (${reader.id}, 'book', 'Frankenstein') RETURNING id`
+      INSERT INTO works (reader_id, title)
+      VALUES (${reader.id}, 'Frankenstein') RETURNING id`
     await sql`
       INSERT INTO readings (work_id, reader_id, finished_on)
       VALUES (${work.id}, ${reader.id}, '2026-01-01')`

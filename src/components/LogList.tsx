@@ -5,8 +5,6 @@ import { formatDay } from "@/lib/format"
 import type { LogEntry } from "@/lib/works"
 import { groupByYear } from "@/lib/years"
 
-import { KindBadge } from "./KindBadge"
-
 function LogSection({
   id,
   title,
@@ -38,17 +36,11 @@ function LogSection({
                 <span className="ml-2 opacity-70">{row.creators}</span>
               )}
             </span>
-            <span className="flex items-baseline gap-3 text-sm">
-              <KindBadge kind={row.kind} />
-              {row.finishedOn && (
-                <time
-                  dateTime={row.finishedOn}
-                  className="w-14 text-right tabular-nums"
-                >
-                  {formatDay(row.finishedOn)}
-                </time>
-              )}
-            </span>
+            {row.finishedOn && (
+              <time dateTime={row.finishedOn} className="text-sm tabular-nums">
+                {formatDay(row.finishedOn)}
+              </time>
+            )}
           </li>
         ))}
       </ul>

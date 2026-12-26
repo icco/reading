@@ -2,7 +2,6 @@ import type { Candidate } from "./lookup/types"
 import type { WorkInput } from "./validation"
 
 export const WORK_FIELDS = [
-  "kind",
   "title",
   "creators",
   "url",
@@ -29,7 +28,6 @@ export type WorkFormAction = (
 
 export function emptyWork(): WorkValues {
   return {
-    kind: "book",
     title: "",
     creators: "",
     url: "",
@@ -55,7 +53,6 @@ export function workValues(form: FormData): WorkValues {
 export function valuesOfWork(work: WorkInput): WorkValues {
   return {
     ...emptyWork(),
-    kind: work.kind,
     title: work.title,
     creators: work.creators,
     url: work.url ?? "",
@@ -73,7 +70,6 @@ export function valuesOfCandidate(
 ): WorkValues {
   return {
     ...emptyWork(),
-    kind: candidate.kind,
     title: candidate.title.slice(0, 500),
     creators: candidate.creators.slice(0, 500),
     url: candidate.url ?? "",

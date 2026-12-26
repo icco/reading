@@ -23,7 +23,6 @@ const none = { startedOn: null, finishedOn: null }
 
 function input(fields: Partial<WorkInput> = {}): WorkInput {
   return {
-    kind: "book",
     title: "The Dispossessed",
     creators: "Ursula K. Le Guin",
     url: null,
@@ -88,22 +87,16 @@ describe("adding a work", () => {
     })
   })
 
-  it("treats another kind or author as a different work", async () => {
+  it("treats another author as a different work", async () => {
     const book = await addWorkWithReading(db, ada.id, input(), none)
-    const paper = await addWorkWithReading(
-      db,
-      ada.id,
-      input({ kind: "paper" }),
-      none
-    )
     const other = await addWorkWithReading(
       db,
       ada.id,
       input({ creators: "Someone Else" }),
       none
     )
-    expect(new Set([book.workId, paper.workId, other.workId]).size).toBe(3)
-    expect(paper.created).toBe(true)
+    expect(other.workId).not.toBe(book.workId)
+    expect(other.created).toBe(true)
   })
 })
 
@@ -117,7 +110,6 @@ describe("a reader's log", () => {
       db,
       ada.id,
       input({
-        kind: "paper",
         title: "Attention Is All You Need",
         creators: "",
       }),
@@ -126,7 +118,7 @@ describe("a reader's log", () => {
     await addWorkWithReading(
       db,
       ada.id,
-      input({ kind: "fanfic", title: "A Fic", creators: "someone" }),
+      input({ title: "A Fic", creators: "someone" }),
       { startedOn: null, finishedOn: "2025-12-31" }
     )
     await addWorkWithReading(
@@ -150,7 +142,6 @@ describe("a reader's log", () => {
     expect(log[0]).toEqual({
       readingId: expect.any(Number),
       workId: expect.any(Number),
-      kind: "paper",
       title: "Attention Is All You Need",
       creators: "",
       startedOn: null,
@@ -162,13 +153,6 @@ describe("a reader's log", () => {
     await seed()
     const log = await listReadings(db, grace.id)
     expect(log.map((row) => row.title)).toEqual(["Hers"])
-  })
-
-  it("filters by kind", async () => {
-    await seed()
-    const log = await listReadings(db, ada.id, "fanfic")
-    expect(log.map((row) => row.title)).toEqual(["A Fic"])
-    expect(await listReadings(db, grace.id, "fanfic")).toEqual([])
   })
 
   it("is empty for a reader with no readings", async () => {
@@ -310,14 +294,13 @@ describe("editing a work", () => {
     })
   })
 
-  it("leaves a work of another kind or author alone", async () => {
+  it("leaves a work of another author alone", async () => {
     const mine = await addWorkWithReading(db, ada.id, typo, none)
-    await addWorkWithReading(db, ada.id, input({ kind: "paper" }), none)
     await addWorkWithReading(db, ada.id, input({ creators: "Le Guin" }), none)
     expect(await editOwnWork(db, ada.id, mine.workId, input())).toBe(
       mine.workId
     )
-    expect(await db.select().from(works)).toHaveLength(3)
+    expect(await db.select().from(works)).toHaveLength(2)
   })
 })
 

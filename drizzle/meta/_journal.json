@@ -29,6 +29,13 @@
       "when": 1798293871579,
       "tag": "0003_password_resets",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798308360701,
+      "tag": "0004_drop_kind",
+      "breakpoints": true
     }
   ]
 }

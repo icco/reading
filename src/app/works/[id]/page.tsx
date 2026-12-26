@@ -5,7 +5,6 @@ import { cache } from "react"
 
 import { ActionForm } from "@/components/ActionForm"
 import { DateFields } from "@/components/DateFields"
-import { KindBadge } from "@/components/KindBadge"
 import { ReadingItem } from "@/components/ReadingItem"
 import { SubmitButton } from "@/components/SubmitButton"
 import { WorkFacts } from "@/components/WorkFacts"
@@ -52,10 +51,7 @@ export default async function WorkPage({ params }: Props) {
         </Link>
       </p>
       <h1 className="mt-2">{work.title}</h1>
-      <p className="mt-2 flex flex-wrap items-baseline gap-3">
-        {work.creators && <span>{work.creators}</span>}
-        <KindBadge kind={work.kind} />
-      </p>
+      {work.creators && <p className="mt-2">{work.creators}</p>}
       <WorkFacts work={work} />
       {own && (
         <p className="mt-4 text-sm">

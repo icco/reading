@@ -52,7 +52,6 @@ test("a book's page shows its details and readings", async ({ page }) => {
   await expect(page).toHaveTitle(/^The Dispossessed \| /)
   const main = page.getByRole("main")
   await expect(main).toContainText("Ursula K. Le Guin")
-  await expect(main).toContainText("Book")
   await expect(main.getByRole("link", { name: "example.com" })).toHaveAttribute(
     "href",
     "https://example.com/dispossessed"
@@ -65,10 +64,9 @@ test("a book's page shows its details and readings", async ({ page }) => {
   ).toHaveAttribute("href", "/readers/ada")
 })
 
-test("a paper and a fic show the fields of their kind", async ({ page }) => {
+test("a work shows only the details it has", async ({ page }) => {
   await signIn(page, "Ada")
   await openAddForm(page)
-  await page.getByLabel("Kind").selectOption({ label: "Paper" })
   await page.getByLabel("Title").fill("Attention Is All You Need")
   await page.getByLabel("Venue").fill("NeurIPS 2017")
   await page.getByLabel("DOI").fill("10.5555/3295222.3295349")
@@ -83,7 +81,6 @@ test("a paper and a fic show the fields of their kind", async ({ page }) => {
   await expect(readings(page)).toContainText(["Started Apr 1, 2026"])
 
   await openAddForm(page)
-  await page.getByLabel("Kind").selectOption({ label: "Fanfic" })
   await page.getByLabel("Title").fill("A Fic About Tea")
   await page.getByLabel("Fandom").fill("Earthsea")
   await page.getByLabel("Word count").fill("12,000")
@@ -137,7 +134,7 @@ test("changing the finish date moves the reading to that year", async ({
   await mine.getByLabel("Finished").fill("2025-06-01")
   await mine.getByRole("button", { name: "Save dates" }).click()
   await expect(readings(page)).toContainText(["May 20, 2025 to Jun 1, 2025"])
-  await page.goto("/readers/ada?kind=book")
+  await page.goto("/readers/ada")
   await expect(
     page.getByRole("region", { name: "2025" }).getByRole("listitem")
   ).toContainText([/The Dispossessed.*Jun 1/s])

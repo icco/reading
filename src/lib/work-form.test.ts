@@ -13,7 +13,6 @@ describe("values of a suggestion", () => {
     const book = candidate({
       id: "openlibrary:1",
       source: "openlibrary",
-      kind: "book",
       title: "A Book",
       creators: "alice, bob",
       url: "https://openlibrary.org/works/1",
@@ -23,7 +22,6 @@ describe("values of a suggestion", () => {
       year: 2020,
     })
     expect(valuesOfCandidate(book, "2026-12-26")).toEqual({
-      kind: "book",
       title: "A Book",
       creators: "alice, bob",
       url: "https://openlibrary.org/works/1",
@@ -41,7 +39,6 @@ describe("values of a suggestion", () => {
     const long = candidate({
       id: "crossref:x",
       source: "crossref",
-      kind: "paper",
       title: "t".repeat(600),
       creators: "a".repeat(600),
       venue: "v".repeat(250),
@@ -58,13 +55,11 @@ describe("values of a suggestion", () => {
     const paper = candidate({
       id: "crossref:10.1/x",
       source: "crossref",
-      kind: "paper",
       title: "On Engines",
       venue: "Notes",
       doi: "10.1/x",
     })
     expect(valuesOfCandidate(paper, "2026-01-02")).toMatchObject({
-      kind: "paper",
       venue: "Notes",
       doi: "10.1/x",
       url: "",
@@ -74,9 +69,8 @@ describe("values of a suggestion", () => {
 })
 
 describe("work form values", () => {
-  it("start as an empty book", () => {
+  it("start empty", () => {
     expect(emptyWork()).toEqual({
-      kind: "book",
       title: "",
       creators: "",
       url: "",
@@ -92,7 +86,6 @@ describe("work form values", () => {
 
   it("come back from a submitted form as typed", () => {
     const form = new FormData()
-    form.set("kind", "fanfic")
     form.set("title", "   ")
     form.set("fandom", "Earthsea")
     form.set("finishedOn", "2025-12-31")
@@ -100,7 +93,6 @@ describe("work form values", () => {
     form.set("url", new Blob(["x"]))
     expect(workValues(form)).toEqual({
       ...emptyWork(),
-      kind: "fanfic",
       title: "   ",
       fandom: "Earthsea",
       finishedOn: "2025-12-31",
@@ -110,7 +102,6 @@ describe("work form values", () => {
   it("come from a stored work for editing", () => {
     expect(
       valuesOfWork({
-        kind: "fanfic",
         title: "A Fic About Tea",
         creators: "teapot",
         url: "https://example.com/fic",
@@ -122,7 +113,6 @@ describe("work form values", () => {
       })
     ).toEqual({
       ...emptyWork(),
-      kind: "fanfic",
       title: "A Fic About Tea",
       creators: "teapot",
       url: "https://example.com/fic",

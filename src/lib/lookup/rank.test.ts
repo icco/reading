@@ -4,7 +4,7 @@ import { fallbackOrder } from "./rank"
 import { candidate } from "./types"
 
 const book = (id: string, title: string) =>
-  candidate({ id, source: "openlibrary", kind: "book", title })
+  candidate({ id, source: "openlibrary", title })
 
 describe("fallbackOrder", () => {
   it("puts exact titles first, then prefixes, then the rest in order", () => {
@@ -30,7 +30,7 @@ describe("fallbackOrder", () => {
 
 describe("fallbackOrder with more than a title", () => {
   const paper = (id: string, title: string, creators = "") =>
-    candidate({ id, source: "crossref", kind: "paper", title, creators })
+    candidate({ id, source: "crossref", title, creators })
 
   it("ranks a title typed with its author above loose matches", () => {
     const list = [

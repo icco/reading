@@ -79,7 +79,6 @@ export async function signOut(page: Page) {
 }
 
 export interface NewWork {
-  kind?: "Book" | "Paper" | "Fanfic"
   title: string
   author?: string
   started?: string
@@ -87,15 +86,13 @@ export interface NewWork {
 }
 
 export async function fillWork(page: Page, work: NewWork) {
-  if (work.kind)
-    await page.getByLabel("Kind").selectOption({ label: work.kind })
   await page.getByLabel("Title").fill(work.title)
   if (work.author) await page.getByLabel("Author").fill(work.author)
   if (work.started) await page.getByLabel("Started").fill(work.started)
   if (work.finished) await page.getByLabel("Finished").fill(work.finished)
 }
 
-// The add page starts with a title and a kind; this skips to the full form.
+// The add page starts with a title; this skips to the full form.
 export async function openAddForm(page: Page) {
   await page.goto("/add")
   await page.getByRole("button", { name: "Add details first" }).click()

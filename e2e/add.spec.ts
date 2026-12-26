@@ -24,22 +24,14 @@ function today(page: Page): Promise<string> {
   })
 }
 
-function kind(page: Page, name: "Book" | "Paper" | "Fanfic") {
-  return page.getByRole("radio", { name })
-}
-
-test("a title and a kind are enough to log a work as finished today", async ({
-  page,
-}) => {
+test("a title is enough to log a work as finished today", async ({ page }) => {
   await box(page).fill("Meant to Be Yours")
-  await kind(page, "Fanfic").check()
-  await kind(page, "Fanfic").press("Enter")
+  await box(page).press("Enter")
   await expect(page).toHaveURL(/\/works\/\d+$/)
   const main = page.getByRole("main")
   await expect(
     main.getByRole("heading", { level: 1, name: "Meant to Be Yours" })
   ).toBeVisible()
-  await expect(main).toContainText("Fanfic")
   const day = await page.evaluate(() =>
     new Date().toLocaleDateString("en-US", {
       month: "short",
@@ -53,7 +45,6 @@ test("a title and a kind are enough to log a work as finished today", async ({
 test("Enter logs the typed title when no suggestion is highlighted", async ({
   page,
 }) => {
-  await kind(page, "Book").check()
   await box(page).fill("earthsea")
   await expect(page.getByRole("option")).toHaveCount(2)
   await box(page).press("Enter")
@@ -62,31 +53,23 @@ test("Enter logs the typed title when no suggestion is highlighted", async ({
   ).toBeVisible()
 })
 
-test("logging asks for a kind first", async ({ page }) => {
-  await box(page).fill("No Kind Yet")
-  await box(page).press("Enter")
-  await expect(page.locator("input[type=radio]:invalid")).toHaveCount(3)
-  await expect(page).toHaveURL(/\/add$/)
-})
-
-test("a refused title keeps the kind that was picked", async ({ page }) => {
+test("a title of spaces is refused and keeps what was typed", async ({
+  page,
+}) => {
   await box(page).fill("   ")
-  await kind(page, "Paper").check()
   await page.getByRole("button", { name: "Add to the log" }).click()
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Give it a title."
   )
-  await expect(kind(page, "Paper")).toBeChecked()
+  await expect(box(page)).toHaveValue("   ")
 })
 
-test("Add details first opens the form with the title and kind", async ({
+test("Add details first opens the full form with the title", async ({
   page,
 }) => {
   await box(page).fill("Something Rare")
-  await kind(page, "Fanfic").check()
   await page.getByRole("button", { name: "Add details first" }).click()
   await expect(page.getByLabel("Title")).toHaveValue("Something Rare")
-  await expect(page.getByLabel("Kind")).toHaveValue("fanfic")
   await expect(page.getByLabel("Finished")).toHaveValue("")
 })
 
@@ -98,15 +81,6 @@ test("a title with no match shows no list", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveCount(0)
 })
 
-test("picking Fanfic hides book and paper suggestions", async ({ page }) => {
-  await box(page).fill("earthsea")
-  await expect(page.getByRole("option")).toHaveCount(2)
-  await kind(page, "Fanfic").check()
-  await expect(page.getByRole("listbox")).toHaveCount(0)
-  await kind(page, "Book").check()
-  await expect(page.getByRole("option")).toHaveCount(2)
-})
-
 test("picking a book suggestion with the keyboard fills the form", async ({
   page,
 }) => {
@@ -114,7 +88,6 @@ test("picking a book suggestion with the keyboard fills the form", async ({
   const first = page.getByRole("option").first()
   await expect(first).toContainText("The Dispossessed")
   await expect(first).toContainText("Ursula K. Le Guin")
-  await expect(first).toContainText("Book")
   await expect(box(page)).toHaveAttribute("aria-expanded", "true")
 
   await box(page).press("ArrowDown")
@@ -144,9 +117,7 @@ test("a paper suggestion fills the venue and DOI", async ({ page }) => {
   const paper = page.getByRole("option", {
     name: /Is Attention All You Need\?/,
   })
-  await expect(paper).toContainText("Paper")
   await paper.click()
-  await expect(page.getByLabel("Kind")).toHaveValue("paper")
   await expect(page.getByLabel("DOI")).toHaveValue(
     "10.1007/978-3-031-84300-6_13"
   )

@@ -14,7 +14,7 @@ afterAll(() => db.$client.end())
 async function addWorkWithNote(readerId: number) {
   const [work] = await db
     .insert(works)
-    .values({ kind: "book", title: "The Dispossessed", readerId })
+    .values({ title: "The Dispossessed", readerId })
     .returning()
   const [reading] = await db
     .insert(readings)

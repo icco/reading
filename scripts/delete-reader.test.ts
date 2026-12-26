@@ -11,7 +11,6 @@ import { addReading, addWorkWithReading, getWork } from "../src/lib/works"
 const db = testDb()
 const none = { startedOn: null, finishedOn: null }
 const book = {
-  kind: "book" as const,
   title: "The Dispossessed",
   creators: "Ursula K. Le Guin",
   url: null,

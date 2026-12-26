@@ -112,7 +112,6 @@ describe("moving a shared log to one log per reader", () => {
     ])
     const [copy] = await sql`SELECT * FROM works WHERE id = 5`
     expect(copy).toMatchObject({
-      kind: "book",
       creators: "Ursula K. Le Guin",
       isbn: "9780061054884",
     })
@@ -149,10 +148,10 @@ describe("moving a shared log to one log per reader", () => {
     ])
   })
 
-  it("leaves no helper column behind", async () => {
+  it("leaves no helper or kind column behind", async () => {
     const columns = await sql`
       SELECT column_name FROM information_schema.columns
-      WHERE table_name = 'works' AND column_name = 'copied_from'`
+      WHERE table_name = 'works' AND column_name IN ('copied_from', 'kind')`
     expect(columns).toHaveLength(0)
   })
 

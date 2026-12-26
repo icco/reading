@@ -3,17 +3,14 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 
-import { KindFilter } from "@/components/KindFilter"
 import { LogList } from "@/components/LogList"
 import { currentReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
-import { parseKind } from "@/lib/kinds"
-import { getReaderPage, readerPath } from "@/lib/readers"
+import { getReaderPage } from "@/lib/readers"
 import { listReadings } from "@/lib/works"
 
 interface Props {
   params: Promise<{ name: string }>
-  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 function decoded(segment: string): string | null {
@@ -43,11 +40,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function ReaderPage({ params, searchParams }: Props) {
+export default async function ReaderPage({ params }: Props) {
   const reader = await loadReader((await params).name)
   if (!reader) notFound()
-  const kind = parseKind((await searchParams).kind) ?? undefined
-  const rows = await listReadings(getDb(), reader.id, kind)
+  const rows = await listReadings(getDb(), reader.id)
   return (
     <>
       <h1>{reader.name}&apos;s reading log</h1>
@@ -57,7 +53,6 @@ export default async function ReaderPage({ params, searchParams }: Props) {
           <Link href="/account">Account page</Link>.
         </p>
       )}
-      <KindFilter base={readerPath(reader.name)} kind={kind} />
       <LogList
         rows={rows}
         empty={reader.own && <Link href="/add">Add something you read.</Link>}

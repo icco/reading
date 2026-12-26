@@ -2,14 +2,12 @@ import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { readers, readings, works } from "./db/schema"
-import type { Kind } from "./kinds"
 import type { Reader } from "./readers"
 import type { ReadingDates, WorkInput } from "./validation"
 
 export interface LogEntry {
   readingId: number
   workId: number
-  kind: Kind
   title: string
   creators: string
   startedOn: string | null
@@ -29,37 +27,31 @@ export interface WorkDetail extends WorkInput {
 
 export async function listReadings(
   db: Db,
-  readerId: number,
-  kind?: Kind
+  readerId: number
 ): Promise<LogEntry[]> {
-  return db
-    .select({
-      readingId: readings.id,
-      workId: works.id,
-      kind: works.kind,
-      title: works.title,
-      creators: works.creators,
-      startedOn: readings.startedOn,
-      finishedOn: readings.finishedOn,
-    })
-    .from(readings)
-    .innerJoin(works, eq(works.id, readings.workId))
-    .where(
-      and(
-        // A reading's reader is its work's owner, and works are indexed by owner.
-        eq(works.readerId, readerId),
-        kind === undefined ? undefined : eq(works.kind, kind)
-      )
-    )
-    .orderBy(sql`${readings.finishedOn} desc nulls first`, desc(readings.id))
+  return (
+    db
+      .select({
+        readingId: readings.id,
+        workId: works.id,
+        title: works.title,
+        creators: works.creators,
+        startedOn: readings.startedOn,
+        finishedOn: readings.finishedOn,
+      })
+      .from(readings)
+      .innerJoin(works, eq(works.id, readings.workId))
+      // A reading's reader is its work's owner, and works are indexed by owner.
+      .where(eq(works.readerId, readerId))
+      .orderBy(sql`${readings.finishedOn} desc nulls first`, desc(readings.id))
+  )
 }
 
-// What makes two of a reader's entries the same work: kind, title and author,
+// What makes two of a reader's entries the same work: title and author,
 // whatever the case. Another reader's entry is never the same work.
 function sameWork(readerId: number, work: WorkInput) {
   return and(
     eq(works.readerId, readerId),
-    eq(works.kind, work.kind),
     sql`lower(${works.title}) = lower(${work.title.trim()})`,
     sql`lower(${works.creators}) = lower(${work.creators.trim()})`
   )
@@ -95,7 +87,6 @@ async function loadWork(db: Db, id: number) {
   const [row] = await db
     .select({
       id: works.id,
-      kind: works.kind,
       title: works.title,
       creators: works.creators,
       url: works.url,
