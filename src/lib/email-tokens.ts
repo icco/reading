@@ -1,32 +1,16 @@
-import { createHash, randomBytes } from "node:crypto"
-
 import { and, eq, exists, gt, isNull, notExists, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { emailTokens, readers, works } from "./db/schema"
+import { emailTokens, passwordTokens, readers, works } from "./db/schema"
 import type { Reader } from "./readers"
+import { digest, newToken, usable } from "./tokens"
 
 export const EMAIL_LINK_HOURS = 24
 
-const TOKEN_BYTES = 32
-const MAX_TOKEN_LENGTH = 128
 const UNIQUE_VIOLATION = "23505"
 
 export type Confirmed =
   { ok: true; reader: Reader } | { ok: false; reason: "invalid" | "taken" }
-
-function digest(token: string): string {
-  return createHash("sha256").update(token).digest("hex")
-}
-
-// Postgres cannot hold a NUL, so no link has one.
-function usable(token: string): boolean {
-  return (
-    token.length > 0 &&
-    token.length <= MAX_TOKEN_LENGTH &&
-    !token.includes("\u0000")
-  )
-}
 
 // Drizzle wraps the driver's error, so the code may sit on a cause.
 function isUniqueViolation(error: unknown): boolean {
@@ -43,7 +27,7 @@ export async function createEmailToken(
   email: string,
   now = new Date()
 ): Promise<string> {
-  const token = randomBytes(TOKEN_BYTES).toString("base64url")
+  const token = newToken()
   const expiresAt = new Date(now.getTime() + EMAIL_LINK_HOURS * 3_600_000)
   await db.transaction(async (tx) => {
     await tx.delete(emailTokens).where(eq(emailTokens.readerId, readerId))
@@ -87,7 +71,8 @@ export async function findEmailToken(
 
 // The one place an address becomes a reader's. The link's row is locked, so
 // a link pressed twice at once is used once, and the database decides which
-// of two accounts gets an address both confirm.
+// of two accounts gets an address both confirm. A reset link goes too: it was
+// mailed to the address before this one.
 export async function confirmEmail(
   db: Db,
   token: string,
@@ -115,6 +100,9 @@ export async function confirmEmail(
       await tx
         .delete(emailTokens)
         .where(eq(emailTokens.readerId, link.readerId))
+      await tx
+        .delete(passwordTokens)
+        .where(eq(passwordTokens.readerId, link.readerId))
       return { ok: true, reader }
     })
   } catch (error) {
