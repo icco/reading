@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { geminiFromEnv, parseFanfic, parseRanking } from "./gemini"
 
@@ -103,12 +103,35 @@ describe("geminiFromEnv", () => {
     expect(geminiFromEnv({})).toBeNull()
   })
 
-  it("is a client with a key", () => {
-    expect(
-      geminiFromEnv({
+  it("calls the v1beta API at the gateway, which is all LiteLLM serves", async () => {
+    const urls: string[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        urls.push(input instanceof Request ? input.url : String(input))
+        return Response.json({
+          candidates: [
+            { content: { parts: [{ text: '{"ranking":[{"id":"a"}]}' }] } },
+          ],
+        })
+      })
+    )
+    try {
+      const gemini = geminiFromEnv({
         GEMINI_API_KEY: "k",
         GOOGLE_GEMINI_BASE_URL: "http://127.0.0.1:1",
       })
-    ).not.toBeNull()
+      const ranking = await gemini?.rank(
+        "dune",
+        [],
+        new AbortController().signal
+      )
+      expect(ranking).toEqual([{ id: "a" }])
+      expect(urls[0]).toMatch(
+        /^http:\/\/127\.0\.0\.1:1\/v1beta\/models\/[^/]+:generateContent/
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
