@@ -14,6 +14,8 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL,
     launchOptions: executablePath ? { executablePath } : {},
+    // CI uploads these, so a failure there can be read without a rerun.
+    trace: process.env.CI ? "retain-on-failure" : "off",
   },
   webServer: {
     command: "pnpm start",
