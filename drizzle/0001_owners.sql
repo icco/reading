@@ -3,8 +3,8 @@ ALTER TABLE "readers" ADD COLUMN "is_public" boolean DEFAULT false NOT NULL;--> 
 UPDATE "readers" SET "is_public" = true;--> statement-breakpoint
 ALTER TABLE "works" ADD COLUMN "reader_id" integer;--> statement-breakpoint
 ALTER TABLE "works" ADD COLUMN "copied_from" integer;--> statement-breakpoint
--- A work goes to the reader of its earliest reading.
-UPDATE "works" w SET "reader_id" = (SELECT r."reader_id" FROM "readings" r WHERE r."work_id" = w."id" ORDER BY r."id" LIMIT 1);--> statement-breakpoint
+-- A work goes to the reader who logged it first.
+UPDATE "works" w SET "reader_id" = (SELECT r."reader_id" FROM "readings" r WHERE r."work_id" = w."id" ORDER BY r."created_at", r."id" LIMIT 1);--> statement-breakpoint
 DELETE FROM "works" WHERE "reader_id" IS NULL;--> statement-breakpoint
 -- Every other reader of it gets their own copy.
 INSERT INTO "works" ("kind", "title", "creators", "url", "isbn", "venue", "doi", "fandom", "word_count", "created_at", "reader_id", "copied_from")

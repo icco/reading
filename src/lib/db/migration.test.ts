@@ -53,10 +53,18 @@ beforeAll(async () => {
     INSERT INTO works (kind, title, creators, isbn) VALUES
       ('book', 'The Dispossessed', 'Ursula K. Le Guin', '9780061054884'),
       ('book', 'Piranesi', 'Susanna Clarke', NULL),
-      ('book', 'Orphan', '', NULL)`
+      ('book', 'Orphan', '', NULL),
+      ('book', 'Kindred', 'Octavia E. Butler', NULL)`
+  // Readings 1 to 4 share a moment, so the lowest id decides. Reading 6 was
+  // logged before reading 5, as after a restore that renumbered the rows.
   await sql`
-    INSERT INTO readings (work_id, reader_id, finished_on) VALUES
-      (1, 1, '2025-06-01'), (1, 2, '2025-07-01'), (1, 1, '2026-01-05'), (2, 2, NULL)`
+    INSERT INTO readings (work_id, reader_id, finished_on, created_at) VALUES
+      (1, 1, '2025-06-01', '2026-12-25 10:00+00'),
+      (1, 2, '2025-07-01', '2026-12-25 10:00+00'),
+      (1, 1, '2026-01-05', '2026-12-25 10:00+00'),
+      (2, 2, NULL, '2026-12-25 10:00+00'),
+      (4, 2, '2024-03-02', '2026-12-25 12:00+00'),
+      (4, 1, '2023-07-09', '2026-12-25 09:00+00')`
   await sql`INSERT INTO notes (reading_id, body) VALUES (1, 'Anarres'), (2, 'Urras')`
 
   await migrate(drizzle({ client: sql }), { migrationsFolder: current })
@@ -88,14 +96,16 @@ describe("moving a shared log to one log per reader", () => {
     ])
   })
 
-  it("gives the earliest reader the work and each other reader a copy", async () => {
+  it("gives the work to whoever logged it first and each other reader a copy", async () => {
     const [, works] = await state()
     expect(works.map((row) => ({ ...row }))).toEqual([
       { id: 1, title: "The Dispossessed", reader: "Ada" },
       { id: 2, title: "Piranesi", reader: "Grace" },
-      { id: expect.any(Number), title: "The Dispossessed", reader: "Grace" },
+      { id: 4, title: "Kindred", reader: "Ada" },
+      { id: 5, title: "The Dispossessed", reader: "Grace" },
+      { id: 6, title: "Kindred", reader: "Grace" },
     ])
-    const [copy] = await sql`SELECT * FROM works WHERE id = ${works[2].id}`
+    const [copy] = await sql`SELECT * FROM works WHERE id = 5`
     expect(copy).toMatchObject({
       kind: "book",
       creators: "Ursula K. Le Guin",
@@ -104,13 +114,14 @@ describe("moving a shared log to one log per reader", () => {
   })
 
   it("keeps each reading and its notes with its reader", async () => {
-    const [, works, readings, notes] = await state()
-    const copyId = works[2].id
+    const [, , readings, notes] = await state()
     expect(readings.map((row) => ({ ...row }))).toEqual([
       { id: 1, work_id: 1, reader: "Ada" },
-      { id: 2, work_id: copyId, reader: "Grace" },
+      { id: 2, work_id: 5, reader: "Grace" },
       { id: 3, work_id: 1, reader: "Ada" },
       { id: 4, work_id: 2, reader: "Grace" },
+      { id: 5, work_id: 6, reader: "Grace" },
+      { id: 6, work_id: 4, reader: "Ada" },
     ])
     expect(notes.map((row) => ({ ...row }))).toEqual([
       { reading_id: 1, body: "Anarres" },
