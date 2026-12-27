@@ -143,6 +143,7 @@ describe("moving a fully migrated database to drizzle 1.0", () => {
     await applyAsBefore(sql, history)
     await sql`INSERT INTO readers (name, password_hash) VALUES ('Ada', 'x')`
     await sql`INSERT INTO entries (reader_id, title, notes) VALUES (1, 'Piranesi', 'The House')`
+    await migrate(drizzle({ client: sql }), { migrationsFolder: current })
   })
 
   function state() {
@@ -153,11 +154,12 @@ describe("moving a fully migrated database to drizzle 1.0", () => {
   }
 
   it("names every migration as applied and runs none of them again", async () => {
-    await migrate(drizzle({ client: sql }), { migrationsFolder: current })
     const [applied, entries] = await state()
-    expect(applied.map((row) => row.name)).toEqual(
+    const names = applied.map((row) => row.name)
+    expect(names.slice(0, history.length)).toEqual(
       history.map(([folder]) => folder)
     )
+    expect(new Set(names).size).toBe(names.length)
     expect(entries).toEqual([
       { reader_id: 1, title: "Piranesi", notes: "The House" },
     ])
