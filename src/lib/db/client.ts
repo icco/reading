@@ -4,8 +4,6 @@ import { drizzle } from "drizzle-orm/postgres-js"
 import { migrate as runMigrations } from "drizzle-orm/postgres-js/migrator"
 import postgres from "postgres"
 
-import * as schema from "./schema"
-
 export function createDb(url: string) {
   const client = postgres(url, {
     max: 5,
@@ -13,7 +11,7 @@ export function createDb(url: string) {
     idle_timeout: 20,
     onnotice: () => {},
   })
-  return drizzle({ client, schema })
+  return drizzle({ client })
 }
 
 export type Db = ReturnType<typeof createDb>
