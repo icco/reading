@@ -63,7 +63,7 @@ docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t reading .
 
 - Mail is on when `SMTP_HOST` and `EMAIL_FROM` are set. Without it sign-up and password reset are closed, and a reader with no confirmed address cannot sign in.
 - Run it behind one reverse proxy that sets `X-Forwarded-For`. The rate limits read the client's address from the last entry of that header, and keep their counts in memory.
-- A daily job runs [semantic-release](https://semantic-release.gitbook.io): it tags the next version from the Conventional Commit titles since the last tag, writes a GitHub release and commits the version to `package.json`.
+- A daily job runs [semantic-release](https://semantic-release.gitbook.io): any commit since the last tag cuts a release, with a GitHub release, `CHANGELOG.md` and the version in `package.json`.
 
 ## Design
 
