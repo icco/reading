@@ -51,6 +51,12 @@ export async function makePublic(name: ReaderName): Promise<void> {
   )
 }
 
+export async function makePrivate(name: ReaderName): Promise<void> {
+  await withDatabase(
+    (sql) => sql`UPDATE readers SET is_public = false WHERE name = ${name}`
+  )
+}
+
 // The header. Pages repeat some of its link names in their own text.
 export function nav(page: Page) {
   return page.getByRole("banner")

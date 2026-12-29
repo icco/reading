@@ -44,7 +44,7 @@ export default async function AccountPage() {
               {site.url}
               {path}
             </Link>
-            . Your notes stay private.
+            . Your notes stay private, except those you chose to show.
           </>
         ) : (
           "Your reading log is private. Only you can see it."

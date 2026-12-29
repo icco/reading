@@ -262,8 +262,20 @@ describe("parseEntry", () => {
         startedOn: null,
         finishedOn: "2026-12-03",
         notes: "Anarres is cold.",
+        notesPublic: false,
       },
     })
+  })
+
+  it("makes notes public only when the box is ticked", () => {
+    expect(parseEntry(form({ ...book, notesPublic: "true" }))).toMatchObject({
+      value: { notesPublic: true },
+    })
+    for (const notesPublic of ["", "false", "on"]) {
+      expect(parseEntry(form({ ...book, notesPublic }))).toMatchObject({
+        value: { notesPublic: false },
+      })
+    }
   })
 
   it("needs nothing but a title", () => {

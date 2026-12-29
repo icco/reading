@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test"
 import {
   addWork,
   entries,
+  makePrivate,
   makePublic,
   openEntry,
   resetDatabase,
@@ -15,6 +16,16 @@ const FIRST = "**Anarres** is cold.\n\n- dust\n- walls"
 
 function notes(page: Page) {
   return entries(page).getByRole("article")
+}
+
+const SHOW = "Show this note on my public log"
+
+async function setShown(page: Page, shown: boolean) {
+  const entry = await openEntry(page, TITLE)
+  await entry.getByLabel(SHOW).setChecked(shown)
+  await entry.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(entry.getByText("Saved.")).toBeVisible()
+  await expect(entry.getByLabel(SHOW)).toBeChecked({ checked: shown })
 }
 
 async function saveNotes(page: Page, body: string) {
@@ -48,6 +59,7 @@ test("a reader writes notes in Markdown when adding an entry", async ({
   await expect(note.locator(".prose")).not.toContainText("**")
   await expect(entries(page).getByLabel("Notes")).toBeVisible()
   await expect(entries(page).getByLabel("Notes")).toHaveValue(FIRST)
+  await expect(entries(page).getByLabel(SHOW)).not.toBeChecked()
   await expect(entries(page).getByLabel("Title")).toBeHidden()
 })
 
@@ -108,6 +120,66 @@ test("a reader rewrites their notes", async ({ page }) => {
   await expect(notes(page)).toHaveCount(1)
 })
 
+test("a note made public shows to a visitor on a public log only", async ({
+  page,
+  request,
+}) => {
+  await signIn(page, "Ada")
+  await page.goto("/readers/ada")
+  await setShown(page, true)
+  await page.reload()
+  await openEntry(page, TITLE)
+  await expect(entries(page).getByLabel(SHOW)).toBeChecked()
+  await signOut(page)
+
+  await page.goto("/readers/ada")
+  await openEntry(page, TITLE)
+  await expect(notes(page).locator("em")).toHaveText("dry")
+  await expect(
+    page.getByRole("main").locator("form, input, textarea, button")
+  ).toHaveCount(0)
+
+  await makePrivate("Ada")
+  const hidden = await request.get("/readers/ada")
+  expect(hidden.status()).toBe(404)
+  expect(await hidden.text()).not.toContain("Anarres")
+  await makePublic("Ada")
+
+  await signIn(page, "Ada")
+  await page.goto("/readers/ada")
+  await setShown(page, false)
+  expect(await (await request.get("/readers/ada")).text()).not.toContain(
+    "Anarres"
+  )
+})
+
+test("a note can be public from the start, from either add form", async ({
+  page,
+  request,
+}) => {
+  await signIn(page, "Grace")
+  await makePublic("Grace")
+  await page.goto("/add")
+  await page.getByLabel("What did you read?").fill("Kindred")
+  await page.getByLabel("Notes").fill("Dana deserved better.")
+  await page.getByLabel(SHOW).check()
+  await page.getByRole("button", { name: "Add to the log" }).click()
+  await expect(page).toHaveURL(/\/readers\/grace$/)
+
+  await page.goto("/add")
+  await page.getByLabel("Notes").fill("The House is vast.")
+  await page.getByLabel(SHOW).check()
+  await page.getByRole("button", { name: "Add details first" }).click()
+  await expect(page.getByLabel(SHOW)).toBeChecked()
+  await page.getByLabel("Title").fill("Piranesi")
+  await page.getByRole("button", { name: "Add to the log" }).click()
+  await expect(page).toHaveURL(/\/readers\/grace$/)
+
+  const html = await (await request.get("/readers/grace")).text()
+  expect(html).toContain("Dana deserved better.")
+  expect(html).toContain("The House is vast.")
+})
+
 test("markup in notes is shown as text and runs nothing", async ({ page }) => {
   await signIn(page, "Ada")
   await page.goto("/readers/ada")
@@ -122,6 +194,10 @@ test("markup in notes is shown as text and runs nothing", async ({ page }) => {
   await expect(note.getByRole("link", { name: "safe" })).toHaveAttribute(
     "href",
     "https://example.com/"
+  )
+  await expect(note.getByRole("link", { name: "safe" })).toHaveAttribute(
+    "rel",
+    "nofollow ugc noopener noreferrer"
   )
   await page.reload()
   expect(await page.evaluate(() => "pwned" in window)).toBe(false)

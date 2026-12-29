@@ -6,7 +6,7 @@ import type { WorkFormAction, WorkValues } from "@/lib/work-form"
 
 import { DateFields } from "./DateFields"
 import { Field } from "./Field"
-import { NotesField } from "./NotesField"
+import { NotesField, NotesPublicField } from "./NotesField"
 import { SubmitButton } from "./SubmitButton"
 
 export function WorkForm({
@@ -118,6 +118,7 @@ export function WorkForm({
         fields
       )}
       <NotesField defaultValue={values.notes} />
+      <NotesPublicField defaultChecked={values.notesPublic === "true"} />
       <p role="alert" className="text-sm text-error empty:hidden">
         {state.error}
       </p>

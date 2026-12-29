@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9af09863-d877-4d50-b509-78485d91d08a",
+  "prevIds": [
+    "ea1abe63-109e-48eb-90d9-61b1a491fa62"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entries",
+        "notes_public"
+      ],
+      "writes": [
+        "s|col|public.entries.notes_public",
+        "n|col|public.entries.notes_public",
+        "e|col|public.entries.notes_public"
+      ],
+      "reads": [
+        "n|tbl|public.entries",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entries",
+        "name": "notes_public",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -8,14 +8,19 @@ import { SubmitButton } from "./SubmitButton"
 import { WorkFacts } from "./WorkFacts"
 import { WorkForm } from "./WorkForm"
 
+function Notes({ children }: { children: string }) {
+  if (!children) return null
+  return (
+    <article className="rounded-box bg-base-200 p-3">
+      <Markdown>{children}</Markdown>
+    </article>
+  )
+}
+
 function OwnerTools({ entry }: { entry: OwnEntry }) {
   return (
     <>
-      {entry.notes && (
-        <article className="rounded-box bg-base-200 p-3">
-          <Markdown>{entry.notes}</Markdown>
-        </article>
-      )}
+      <Notes>{entry.notes}</Notes>
       <WorkForm
         action={updateEntry}
         initial={valuesOfEntry(entry)}
@@ -39,7 +44,8 @@ function OwnerTools({ entry }: { entry: OwnEntry }) {
   )
 }
 
-// An entry with notes is the viewer's own: only listOwnEntries returns them.
+// An entry with notes is the viewer's own, from listOwnEntries. Anyone else's
+// has publicNotes.
 export function Entry({ entry }: { entry: PublicEntry | OwnEntry }) {
   return (
     <li className="border-b border-base-200">
@@ -60,7 +66,11 @@ export function Entry({ entry }: { entry: PublicEntry | OwnEntry }) {
         <div className="flex flex-col gap-3 pt-1 pb-6 text-sm">
           <p>{describeDates(entry)}</p>
           <WorkFacts work={entry} />
-          {"notes" in entry && <OwnerTools entry={entry} />}
+          {"notes" in entry ? (
+            <OwnerTools entry={entry} />
+          ) : (
+            <Notes>{entry.publicNotes}</Notes>
+          )}
         </div>
       </details>
     </li>

@@ -34,13 +34,15 @@ export function AddWork({ action }: { action: WorkFormAction }) {
   return (
     <QuickAdd
       action={action}
-      onPick={(candidate, notes) =>
+      onPick={(candidate, typed) =>
         setInitial({
           ...valuesOfCandidate(candidate, localDay(new Date())),
-          notes,
+          ...typed,
         })
       }
-      onDetails={(title, notes) => setInitial({ ...emptyWork(), title, notes })}
+      onDetails={(title, typed) =>
+        setInitial({ ...emptyWork(), title, ...typed })
+      }
     />
   )
 }

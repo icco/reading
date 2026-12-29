@@ -13,6 +13,7 @@ export const WORK_FIELDS = [
   "startedOn",
   "finishedOn",
   "notes",
+  "notesPublic",
 ] as const
 
 export type WorkValues = Record<(typeof WORK_FIELDS)[number], string>
@@ -41,6 +42,7 @@ export function emptyWork(): WorkValues {
     startedOn: "",
     finishedOn: "",
     notes: "",
+    notesPublic: "",
   }
 }
 
@@ -66,6 +68,7 @@ export function valuesOfEntry(work: Omit<OwnEntry, "id">): WorkValues {
     startedOn: work.startedOn ?? "",
     finishedOn: work.finishedOn ?? "",
     notes: work.notes,
+    notesPublic: work.notesPublic ? "true" : "",
   }
 }
 

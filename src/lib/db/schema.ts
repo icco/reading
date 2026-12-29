@@ -92,8 +92,10 @@ export const entries = pgTable(
     wordCount: integer("word_count"),
     startedOn: date("started_on", { mode: "string" }),
     finishedOn: date("finished_on", { mode: "string" }),
-    // Markdown, and private to the reader also when their log is public.
+    // Markdown, and private to the reader unless notesPublic says otherwise.
     notes: text().notNull().default(""),
+    // Whether whoever may see the log may read the notes as well.
+    notesPublic: boolean("notes_public").notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [index("entries_reader_id_idx").on(table.readerId)]

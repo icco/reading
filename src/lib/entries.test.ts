@@ -81,11 +81,22 @@ describe("a reader's log", () => {
     expect(await listOwnEntries(db, ada.id)).toEqual([])
   })
 
-  it("carries no notes in the list anyone may see", async () => {
+  it("carries no private notes in the list anyone may see", async () => {
     await addEntry(db, ada.id, entryInput({ notes: "Anarres" }))
     const [row] = await listEntries(db, ada.id)
     expect(row).not.toHaveProperty("notes")
+    expect(row.publicNotes).toBe("")
     expect(JSON.stringify(row)).not.toContain("Anarres")
+  })
+
+  it("carries the notes their reader made public, until made private again", async () => {
+    const note = entryInput({ notes: "Anarres", notesPublic: true })
+    const id = await addEntry(db, ada.id, note)
+    const [shown] = await listEntries(db, ada.id)
+    expect(shown.publicNotes).toBe("Anarres")
+    await updateEntry(db, ada.id, id, { ...note, notesPublic: false })
+    const [hidden] = await listEntries(db, ada.id)
+    expect(JSON.stringify(hidden)).not.toContain("Anarres")
   })
 })
 

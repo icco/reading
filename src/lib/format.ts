@@ -1,3 +1,7 @@
+// The rel of a link a reader wrote. Anyone can sign up and publish a log, so
+// its links must not pass ranking on.
+export const UNTRUSTED = "nofollow ugc noopener noreferrer"
+
 const day = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

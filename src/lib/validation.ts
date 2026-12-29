@@ -22,6 +22,7 @@ export interface ReadingDates {
 
 export interface EntryInput extends WorkInput, ReadingDates {
   notes: string
+  notesPublic: boolean
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -169,7 +170,12 @@ export function parseEntry(form: FormData): Parsed<EntryInput> {
   if (!notes.ok) return notes
   return {
     ok: true,
-    value: { ...work.value, ...dates.value, notes: notes.value },
+    value: {
+      ...work.value,
+      ...dates.value,
+      notes: notes.value,
+      notesPublic: text(form, "notesPublic") === "true",
+    },
   }
 }
 
