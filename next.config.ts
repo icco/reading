@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ["postgres"],
+  // The same limit Server Actions have. A longer API request is cut off, so it
+  // is refused as broken JSON.
+  experimental: { proxyClientMaxBodySize: "1mb" },
   async headers() {
     return [
       {

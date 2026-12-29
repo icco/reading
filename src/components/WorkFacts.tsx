@@ -1,10 +1,7 @@
 import type { ReactNode } from "react"
 
-import { doiUrl, hostOf } from "@/lib/format"
+import { doiUrl, hostOf, UNTRUSTED } from "@/lib/format"
 import type { WorkInput } from "@/lib/validation"
-
-// Anyone can sign up and publish a log, so its links must not pass ranking on.
-const UNTRUSTED = "nofollow ugc noopener noreferrer"
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (

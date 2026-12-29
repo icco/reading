@@ -60,6 +60,7 @@ export function entryInput(fields: Partial<EntryInput> = {}): EntryInput {
     startedOn: null,
     finishedOn: null,
     notes: "",
+    notesPublic: false,
     ...fields,
   }
 }

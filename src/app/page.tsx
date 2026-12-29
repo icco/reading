@@ -18,8 +18,8 @@ const features = [
     body: "Your log shows what you are reading now, then what you finished, grouped by year with a count for each. Fanfic keeps its fandom and word count, papers their venue.",
   },
   {
-    title: "Notes for yourself",
-    body: "Every entry takes notes in Markdown. Only you can read them, also when your log is public.",
+    title: "Notes, private or shared",
+    body: "Every entry takes notes in Markdown. Only you can read a note, unless you choose to show it on your public log.",
   },
   {
     title: "Private until you say so",

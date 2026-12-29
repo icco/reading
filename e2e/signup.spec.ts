@@ -123,7 +123,7 @@ test("a visitor signs up, confirms their address, signs in and lands on their ow
   expect(await addressOf("Edsger")).toBe("edsger@example.com")
   expect((await page.request.get("/readers/edsger")).status()).toBe(404)
 
-  await fillSignIn(page, "edsger", password)
+  await fillSignIn(page, "edsger@example.com", password)
   await expect(page).toHaveURL(/\/readers\/edsger$/)
   await expect(
     page.getByRole("heading", { level: 1, name: "Edsger's reading log" })

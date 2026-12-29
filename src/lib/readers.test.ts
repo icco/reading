@@ -15,9 +15,11 @@ import { createPasswordToken, findPasswordToken } from "./password-tokens"
 import {
   createReader,
   deleteReader,
+  findLogin,
   findReaderByEmail,
   findReaderByName,
   findReaderEmail,
+  findUnconfirmedLogin,
   getReaderPage,
   readerPath,
   setPublic,
@@ -116,6 +118,48 @@ describe("readers", () => {
       "ada@example.com\u0000",
     ]) {
       expect(await findReaderByEmail(db, typed)).toBeNull()
+    }
+  })
+})
+
+describe("a sign-in", () => {
+  it("finds the reader and their password hash by address, whatever its case", async () => {
+    const ada = await addReader(db, "Ada", "hash")
+    for (const typed of ["ada@example.com", " ADA@Example.com "]) {
+      expect(await findLogin(db, typed)).toEqual({
+        id: ada.id,
+        name: "Ada",
+        passwordHash: "hash",
+      })
+    }
+  })
+
+  it("finds nobody by a name, or by an address that is not confirmed", async () => {
+    await addReader(db, "Ada")
+    const mary = await addUnconfirmedReader(db, "Mary")
+    await createEmailToken(db, mary.id, "mary@example.com")
+    for (const typed of [
+      "Ada",
+      "",
+      "mary@example.com",
+      "ada@example.com\u0000",
+    ]) {
+      expect(await findLogin(db, typed)).toBeNull()
+    }
+  })
+})
+
+describe("the email step", () => {
+  it("finds only a reader with no confirmed address, by name", async () => {
+    await addReader(db, "Ada")
+    const mary = await addUnconfirmedReader(db, "Mary", "hash")
+    expect(await findUnconfirmedLogin(db, " mary ")).toEqual({
+      id: mary.id,
+      name: "Mary",
+      passwordHash: "hash",
+    })
+    for (const typed of ["Ada", "", "nobody", "Mary\u0000"]) {
+      expect(await findUnconfirmedLogin(db, typed)).toBeNull()
     }
   })
 })

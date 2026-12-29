@@ -2,15 +2,20 @@ import { and, desc, eq, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { entries } from "./db/schema"
-import type { EntryInput } from "./validation"
+import type { EntryInput, Parsed, ReadingDates, WorkInput } from "./validation"
 
-// What anyone who may see the log gets: everything but the notes.
-export interface Entry extends Omit<EntryInput, "notes"> {
+interface StoredEntry extends WorkInput, ReadingDates {
   id: number
 }
 
-export interface OwnEntry extends Entry {
+// What anyone who may see the log gets. Private notes come as none at all.
+export interface Entry extends StoredEntry {
+  publicNotes: string
+}
+
+export interface OwnEntry extends StoredEntry {
   notes: string
+  notesPublic: boolean
 }
 
 const shown = {
@@ -27,6 +32,15 @@ const shown = {
   finishedOn: entries.finishedOn,
 }
 
+const own = {
+  ...shown,
+  notes: entries.notes,
+  notesPublic: entries.notesPublic,
+}
+
+// The database leaves private notes out, so they never reach this process.
+const publicNotes = sql<string>`case when ${entries.notesPublic} then ${entries.notes} else '' end`
+
 const newestFirst = [
   sql`${entries.finishedOn} desc nulls first`,
   desc(entries.id),
@@ -34,23 +48,35 @@ const newestFirst = [
 
 export async function listEntries(db: Db, readerId: number): Promise<Entry[]> {
   return db
-    .select(shown)
+    .select({ ...shown, publicNotes })
     .from(entries)
     .where(eq(entries.readerId, readerId))
     .orderBy(...newestFirst)
 }
 
-// Notes are private: this is the only read that returns them, and it is for
-// the reader's own log, whether or not that log is public.
+// Returns private notes too, so it is only for the reader's own log.
 export async function listOwnEntries(
   db: Db,
   readerId: number
 ): Promise<OwnEntry[]> {
   return db
-    .select({ ...shown, notes: entries.notes })
+    .select(own)
     .from(entries)
     .where(eq(entries.readerId, readerId))
     .orderBy(...newestFirst)
+}
+
+// Null when the entry is not the reader's own. Private notes included.
+export async function findOwnEntry(
+  db: Db,
+  readerId: number,
+  id: number
+): Promise<OwnEntry | null> {
+  const [entry] = await db
+    .select(own)
+    .from(entries)
+    .where(and(eq(entries.id, id), eq(entries.readerId, readerId)))
+  return entry ?? null
 }
 
 export async function addEntry(
@@ -78,6 +104,30 @@ export async function updateEntry(
     .where(and(eq(entries.id, id), eq(entries.readerId, readerId)))
     .returning({ id: entries.id })
   return updated.length > 0
+}
+
+// Works out the new entry from the stored one, which stays locked meanwhile, so
+// changes to different fields at once are both kept. Null when the entry is
+// not the reader's own.
+export async function changeEntry(
+  db: Db,
+  readerId: number,
+  id: number,
+  change: (stored: OwnEntry) => Parsed<EntryInput>
+): Promise<Parsed<OwnEntry> | null> {
+  const mine = and(eq(entries.id, id), eq(entries.readerId, readerId))
+  return db.transaction(async (tx) => {
+    const [stored] = await tx
+      .select(own)
+      .from(entries)
+      .where(mine)
+      .for("update")
+    if (!stored) return null
+    const changed = change(stored)
+    if (!changed.ok) return changed
+    await tx.update(entries).set(changed.value).where(mine)
+    return { ok: true, value: { ...changed.value, id } }
+  })
 }
 
 // False when the entry is not the reader's own.

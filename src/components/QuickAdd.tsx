@@ -11,10 +11,12 @@ import {
 
 import { localDay } from "@/lib/format"
 import type { Candidate } from "@/lib/lookup/types"
-import type { WorkFormAction, WorkFormState } from "@/lib/work-form"
+import type { WorkFormAction, WorkFormState, WorkValues } from "@/lib/work-form"
 
-import { NotesField } from "./NotesField"
+import { NotesField, NotesPublicField } from "./NotesField"
 import { SubmitButton } from "./SubmitButton"
+
+export type TypedNotes = Pick<WorkValues, "notes" | "notesPublic">
 
 interface Found {
   query: string
@@ -50,8 +52,8 @@ export function QuickAdd({
   onDetails,
 }: {
   action: WorkFormAction
-  onPick(candidate: Candidate, notes: string): void
-  onDetails(title: string, notes: string): void
+  onPick(candidate: Candidate, typed: TypedNotes): void
+  onDetails(title: string, typed: TypedNotes): void
 }) {
   const id = useId()
   const [state, submit] = useActionState(
@@ -63,6 +65,8 @@ export function QuickAdd({
   )
   const [text, setText] = useState("")
   const [notes, setNotes] = useState("")
+  const [notesPublic, setNotesPublic] = useState(false)
+  const typed = { notes, notesPublic: notesPublic ? "true" : "" }
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState<string | null>(null)
   const [found, setFound] = useState<Found | null>(null)
@@ -109,7 +113,7 @@ export function QuickAdd({
       setActive(items[(from + step + items.length) % items.length].id)
     } else if (event.key === "Enter" && activeIndex >= 0) {
       event.preventDefault()
-      onPick(items[activeIndex], notes)
+      onPick(items[activeIndex], typed)
     } else if (event.key === "Escape") {
       setOpen(false)
       setActive(null)
@@ -170,7 +174,7 @@ export function QuickAdd({
                 role="option"
                 aria-selected={index === activeIndex}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => onPick(item, notes)}
+                onClick={() => onPick(item, typed)}
                 className={`flex cursor-pointer items-center gap-3 rounded-field p-2 hover:bg-base-200 ${index === activeIndex ? "bg-base-200" : ""}`}
               >
                 {item.cover && (
@@ -198,11 +202,16 @@ export function QuickAdd({
         value={notes}
         onChange={(event) => setNotes(event.target.value)}
       />
+      {/* A refused form is reset to its defaults, so the default follows. */}
+      <NotesPublicField
+        defaultChecked={notesPublic}
+        onChange={(event) => setNotesPublic(event.target.checked)}
+      />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <SubmitButton>Add to the log</SubmitButton>
         <button
           type="button"
-          onClick={() => onDetails(text.trim(), notes)}
+          onClick={() => onDetails(text.trim(), typed)}
           className="link text-sm"
         >
           Add details first

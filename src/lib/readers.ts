@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm"
+import { and, eq, isNull, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { emailTokens, passwordTokens, readers } from "./db/schema"
@@ -84,6 +84,47 @@ export async function findReaderByEmail(
     .from(readers)
     .where(sql`lower(${readers.email}) = lower(${trimmed})`)
   return reader?.email ? { ...reader, email: reader.email } : null
+}
+
+export interface Login extends Reader {
+  passwordHash: string
+}
+
+const login = {
+  id: readers.id,
+  name: readers.name,
+  passwordHash: readers.passwordHash,
+}
+
+// What signing in needs. Only a confirmed address finds a reader.
+export async function findLogin(db: Db, email: string): Promise<Login | null> {
+  const trimmed = email.trim()
+  if (!trimmed || trimmed.includes("\u0000")) return null
+  const [reader] = await db
+    .select(login)
+    .from(readers)
+    .where(sql`lower(${readers.email}) = lower(${trimmed})`)
+  return reader ?? null
+}
+
+// What the email step needs. A reader who confirmed an address is not found:
+// names are public, and this must not become a second way to try passwords.
+export async function findUnconfirmedLogin(
+  db: Db,
+  name: string
+): Promise<Login | null> {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.includes("\u0000")) return null
+  const [reader] = await db
+    .select(login)
+    .from(readers)
+    .where(
+      and(
+        sql`lower(${readers.name}) = lower(${trimmed})`,
+        isNull(readers.email)
+      )
+    )
+  return reader ?? null
 }
 
 // Null until the reader has confirmed an address.

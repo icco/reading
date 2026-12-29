@@ -33,6 +33,7 @@ describe("values of a suggestion", () => {
       startedOn: "",
       finishedOn: "2026-12-26",
       notes: "",
+      notesPublic: "",
     })
   })
 
@@ -83,6 +84,7 @@ describe("work form values", () => {
       startedOn: "",
       finishedOn: "",
       notes: "",
+      notesPublic: "",
     })
   })
 
@@ -115,6 +117,7 @@ describe("work form values", () => {
         startedOn: null,
         finishedOn: "2025-12-31",
         notes: "Tea.",
+        notesPublic: true,
       })
     ).toEqual({
       ...emptyWork(),
@@ -125,6 +128,7 @@ describe("work form values", () => {
       wordCount: "12000",
       finishedOn: "2025-12-31",
       notes: "Tea.",
+      notesPublic: "true",
     })
   })
 })

@@ -67,3 +67,17 @@ export async function verifyPassword(
   const key = await derive(password, salt, expected.length, cost)
   return timingSafeEqual(key, expected)
 }
+
+// Matches no password. It has the cost of a real hash.
+const NOBODY = `$argon2id$v=19$m=${COST.memory},t=${COST.passes},p=${COST.parallelism}$${encode(Buffer.alloc(SALT_BYTES))}$${encode(Buffer.alloc(TAG_BYTES))}`
+
+// Null stands for a reader who does not exist. That takes as long as a wrong
+// password, so the time does not tell whether an address has an account.
+export async function verifyLogin(
+  password: string,
+  stored: string | null
+): Promise<boolean> {
+  if (password.length > MAX_PASSWORD_LENGTH) return false
+  const matches = await verifyPassword(password, stored ?? NOBODY)
+  return matches && stored !== null
+}

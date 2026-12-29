@@ -9,7 +9,7 @@ test("the home page tells a visitor what the site is", async ({ page }) => {
   await expect(main.getByRole("term")).toHaveText([
     "Add in one line",
     "A list by year",
-    "Notes for yourself",
+    "Notes, private or shared",
     "Private until you say so",
   ])
   await expect(main.getByRole("definition")).toContainText([

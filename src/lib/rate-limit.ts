@@ -34,6 +34,11 @@ export class FailureLimiter {
     this.failures.delete(key)
   }
 
+  // Takes back the newest attempt, for one that succeeded.
+  forgive(key: string): void {
+    this.failures.set(key, (this.failures.get(key) ?? []).slice(0, -1))
+  }
+
   private recent(key: string, now: number): number[] {
     const times = this.failures.get(key) ?? []
     return times.filter((time) => now - time < this.windowMs)
@@ -47,6 +52,7 @@ export class FailureLimiter {
   }
 }
 
+// Password checks on the Account page, per reader.
 export const loginLimiter = new FailureLimiter()
 
 // Sign-ups from one address in an hour. Every attempt counts and none is
@@ -55,6 +61,11 @@ export const signUpLimiter = new FailureLimiter(5, 3_600_000)
 
 // Uncached lookups per reader in ten minutes.
 export const lookupLimiter = new FailureLimiter(120, 600_000)
+
+export const API_WINDOW_SECONDS = 300
+
+// API requests per reader, whichever of their keys they use.
+export const apiLimiter = new FailureLimiter(300, API_WINDOW_SECONDS * 1000)
 
 const HOUR_MS = 3_600_000
 const mailToAddress = new FailureLimiter(3, HOUR_MS)

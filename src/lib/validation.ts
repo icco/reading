@@ -1,8 +1,10 @@
 import { z } from "zod"
 
+import type { ApiKeyInput } from "./api-keys"
 import { EMAIL_RULE, parseEmailAddress } from "./email-address"
 import { isValidName, NAME_RULE } from "./names"
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./password"
+import type { WorkValues } from "./work-form"
 
 export interface WorkInput {
   title: string
@@ -22,6 +24,7 @@ export interface ReadingDates {
 
 export interface EntryInput extends WorkInput, ReadingDates {
   notes: string
+  notesPublic: boolean
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -169,8 +172,75 @@ export function parseEntry(form: FormData): Parsed<EntryInput> {
   if (!notes.ok) return notes
   return {
     ok: true,
-    value: { ...work.value, ...dates.value, notes: notes.value },
+    value: {
+      ...work.value,
+      ...dates.value,
+      notes: notes.value,
+      notesPublic: text(form, "notesPublic") === "true",
+    },
   }
+}
+
+const optionalText = z.string("must be text or null").nullable().optional()
+
+const jsonSchema = z.strictObject({
+  title: optionalText,
+  creators: optionalText,
+  url: optionalText,
+  isbn: optionalText,
+  venue: optionalText,
+  doi: optionalText,
+  fandom: optionalText,
+  wordCount: z
+    .int("must be a whole number or null")
+    .min(0, "must be a whole number or null")
+    .nullable()
+    .optional(),
+  startedOn: optionalText,
+  finishedOn: optionalText,
+  notes: optionalText,
+  notesPublic: z.boolean("must be true or false").optional(),
+} satisfies Record<keyof EntryInput, z.ZodType>)
+
+// An entry sent as JSON. A field left out keeps its value from `current`, and
+// null empties it. The result goes through the same rules as a form.
+export function parseEntryJson(
+  body: unknown,
+  current: WorkValues
+): Parsed<EntryInput> {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, error: "Send a JSON object." }
+  }
+  const parsed = jsonSchema.safeParse(body)
+  if (!parsed.success) {
+    const [issue] = parsed.error.issues
+    return {
+      ok: false,
+      error:
+        issue.code === "unrecognized_keys"
+          ? `There is no field ${issue.keys[0].slice(0, 50)}.`
+          : `${issue.path.join(".")} ${issue.message}.`,
+    }
+  }
+  const form = new FormData()
+  for (const [name, value] of Object.entries(current)) form.set(name, value)
+  for (const [name, value] of Object.entries(parsed.data)) {
+    if (value !== undefined) form.set(name, value === null ? "" : String(value))
+  }
+  return parseEntry(form)
+}
+
+export function parseApiKey(form: FormData): Parsed<ApiKeyInput> {
+  const name = text(form, "name")
+  if (!name) return { ok: false, error: "Give the key a name." }
+  if (name.length > 50) {
+    return { ok: false, error: "Keep the name under 50 characters." }
+  }
+  const access = text(form, "access")
+  if (access !== "read" && access !== "write") {
+    return { ok: false, error: "Choose what the key can do." }
+  }
+  return { ok: true, value: { name, canWrite: access === "write" } }
 }
 
 // Padding is trimmed and the rest is taken as typed, so an address with a

@@ -1,7 +1,13 @@
 import { and, eq, gt, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
-import { emailTokens, passwordTokens, readers, sessions } from "./db/schema"
+import {
+  apiKeys,
+  emailTokens,
+  passwordTokens,
+  readers,
+  sessions,
+} from "./db/schema"
 import type { Reader } from "./readers"
 import { digest, newToken, usable } from "./tokens"
 
@@ -60,8 +66,8 @@ export async function findPasswordToken(
 
 // The one way a link changes a password. Only the request that removed the
 // link's row goes on, so a link pressed twice at once is used once. Whatever
-// was started with the old password or sent before goes too: the sessions and
-// a pending address link. That address link is locked before anything else,
+// was started with the old password or sent before goes too: the sessions, the
+// API keys and a pending address link. That address link is locked before anything else,
 // the order confirmEmail and updatePassword lock in, so a reset that meets
 // either of them waits for it and neither stops the other.
 export async function resetPassword(
@@ -99,6 +105,7 @@ export async function resetPassword(
       .returning({ id: readers.id, name: readers.name })
     await tx.delete(emailTokens).where(eq(emailTokens.readerId, link.readerId))
     await tx.delete(sessions).where(eq(sessions.readerId, link.readerId))
+    await tx.delete(apiKeys).where(eq(apiKeys.readerId, link.readerId))
     return reader
   })
 }

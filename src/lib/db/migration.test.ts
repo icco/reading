@@ -149,7 +149,7 @@ describe("moving a fully migrated database to drizzle 1.0", () => {
   function state() {
     return Promise.all([
       sql`SELECT name FROM drizzle.__drizzle_migrations ORDER BY id`,
-      sql`SELECT reader_id, title, notes FROM entries`,
+      sql`SELECT reader_id, title, notes, notes_public FROM entries`,
     ])
   }
 
@@ -161,7 +161,12 @@ describe("moving a fully migrated database to drizzle 1.0", () => {
     )
     expect(new Set(names).size).toBe(names.length)
     expect(entries).toEqual([
-      { reader_id: 1, title: "Piranesi", notes: "The House" },
+      {
+        reader_id: 1,
+        title: "Piranesi",
+        notes: "The House",
+        notes_public: false,
+      },
     ])
   })
 

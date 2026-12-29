@@ -12,7 +12,9 @@ import {
 } from "./helpers"
 import { linkIn, test } from "./mail"
 
-const mismatch = "That name and password do not match."
+const mismatch = "That email and password do not match."
+const nameMismatch =
+  "That name and password do not match an account waiting for its email to be confirmed."
 const password = "a long enough password"
 
 // Signs up from an address of its own and returns the link that was sent.
@@ -34,7 +36,21 @@ async function signUpUnconfirmed(
   return linkIn((await mail.next(email)).text)
 }
 
-async function fillEmailStep(page: Page, typed: string, email: string) {
+async function openEmailStep(page: Page) {
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Confirm your email" })
+    .click()
+  await expect(page).toHaveURL(/\/login\/email$/)
+}
+
+async function fillEmailStep(
+  page: Page,
+  name: string,
+  typed: string,
+  email: string
+) {
+  await page.getByLabel("Name").fill(name)
   await page.getByLabel("Password").fill(typed)
   await page.getByLabel("Email").fill(email)
   await page.getByRole("button", { name: "Send link" }).click()
@@ -62,38 +78,55 @@ test("the account page sends a visitor to sign in", async ({ page }) => {
 
 test("a wrong password is refused", async ({ page }) => {
   await page.goto("/login")
-  await fillSignIn(page, "Ada", "not the password")
+  await fillSignIn(page, "ada@example.com", "not the password")
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
   await expect(nav(page).getByRole("link", { name: "Account" })).toHaveCount(0)
-  await fillSignIn(page, "Ada", passwords.Ada)
+  await fillSignIn(page, "ada@example.com", passwords.Ada)
   await expect(nav(page).getByRole("link", { name: "Account" })).toBeVisible()
 })
 
-test("a wrong password keeps the name and clears the password", async ({
+test("a wrong password keeps the address and clears the password", async ({
   page,
 }) => {
   await page.goto("/login")
-  await fillSignIn(page, "Ada", "not the password")
+  await fillSignIn(page, "ada@example.com", "not the password")
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
-  await expect(page.getByLabel("Name")).toHaveValue("Ada")
+  await expect(page.getByLabel("Email")).toHaveValue("ada@example.com")
   await expect(page.getByLabel("Password")).toHaveValue("")
 })
 
 test("an unknown reader gets the same refusal", async ({ page }) => {
   await page.goto("/login")
-  await fillSignIn(page, "Mallory", passwords.Ada)
+  await fillSignIn(page, "mallory@example.com", passwords.Ada)
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
 })
 
-test("five failures lock a name out for a while", async ({ page }) => {
-  const name = `Mallory ${Date.now()}`
+test("a name does not sign anyone in", async ({ page }) => {
+  await page.goto("/login")
+  // The browser would stop a name in an email field before the server saw it.
+  await page.locator("form").evaluate((form: HTMLFormElement) => {
+    form.noValidate = true
+  })
+  await fillSignIn(page, "Ada", passwords.Ada)
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
+  await expect(nav(page).getByRole("link", { name: "Account" })).toHaveCount(0)
+})
+
+test("the address is matched whatever its case", async ({ page }) => {
+  await page.goto("/login")
+  await fillSignIn(page, "ADA@Example.com", passwords.Ada)
+  await expect(page).toHaveURL(/\/readers\/ada$/)
+})
+
+test("five failures lock an address out for a while", async ({ page }) => {
+  const email = `mallory-${Date.now()}@example.com`
   await page.goto("/login")
   for (let attempt = 0; attempt < 5; attempt++) {
-    await fillSignIn(page, name, `wrong password ${attempt}`)
+    await fillSignIn(page, email, `wrong password ${attempt}`)
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
     await page.reload()
   }
-  await fillSignIn(page, name, "wrong password again")
+  await fillSignIn(page, email, "wrong password again")
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Too many attempts. Try again in a few minutes."
   )
@@ -101,7 +134,7 @@ test("five failures lock a name out for a while", async ({ page }) => {
 
 test("signing in returns to the page that asked", async ({ page }) => {
   await page.goto("/account")
-  await fillSignIn(page, "ada", passwords.Ada)
+  await fillSignIn(page, "ada@example.com", passwords.Ada)
   await expect(page).toHaveURL(/\/account$/)
   await expect(
     page.getByRole("heading", { level: 1, name: "Account" })
@@ -127,7 +160,7 @@ for (const next of offSite) {
     baseURL,
   }) => {
     await page.goto(`/login?next=${encodeURIComponent(next)}`)
-    await fillSignIn(page, "Ada", passwords.Ada)
+    await fillSignIn(page, "ada@example.com", passwords.Ada)
     await expect(page).toHaveURL(`${baseURL}/readers/ada`)
   })
 }
@@ -243,9 +276,9 @@ test("changing the password replaces it and signs out other browsers", async ({
 
   await other.goto("/account")
   await expect(other).toHaveURL(/\/login\?next=%2Faccount$/)
-  await fillSignIn(other, "Grace", passwords.Grace)
+  await fillSignIn(other, "grace@example.com", passwords.Grace)
   await expect(other.getByRole("main").getByRole("alert")).toHaveText(mismatch)
-  await fillSignIn(other, "Grace", fresh)
+  await fillSignIn(other, "grace@example.com", fresh)
   await expect(other).toHaveURL(/\/account$/)
   await elsewhere.close()
 })
@@ -260,7 +293,7 @@ test("the redirect to sign in is a real HTTP redirect", async ({ request }) => {
   }
 })
 
-test("a reader who has not confirmed is sent to the email step", async ({
+test("a reader who has not confirmed is refused like anyone else and pointed to the email step", async ({
   page,
   mail,
 }) => {
@@ -272,12 +305,12 @@ test("a reader who has not confirmed is sent to the email step", async ({
     "lise@example.com"
   )
   await page.goto("/login")
-  await fillSignIn(page, "lise", "not the password")
+  await fillSignIn(page, "lise@example.com", password)
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
   await expect(page).toHaveURL(/\/login$/)
+  await expect(nav(page).getByRole("link", { name: "Account" })).toHaveCount(0)
 
-  await fillSignIn(page, "lise", password)
-  await expect(page).toHaveURL(/\/login\/email\?name=Lise$/)
+  await openEmailStep(page)
   await expect(
     page.getByRole("heading", {
       level: 1,
@@ -288,13 +321,31 @@ test("a reader who has not confirmed is sent to the email step", async ({
     "content",
     "noindex"
   )
-  await expect(page.getByLabel("Name")).toHaveValue("Lise")
-  await expect(page.getByLabel("Password")).toHaveValue("")
-  await expect(page.getByLabel("Email")).toHaveValue("")
   expect(await page.content()).not.toContain("lise@example.com")
-  await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
-  await expect(nav(page).getByRole("link", { name: "Account" })).toHaveCount(0)
-  expect((await page.request.get("/account")).url()).toContain("/login")
+})
+
+test("a reader locked out before confirming signs in at once after it", async ({
+  page,
+  mail,
+}) => {
+  const link = await signUpUnconfirmed(
+    page,
+    mail,
+    "203.0.113.45",
+    "Radia",
+    "radia@example.com"
+  )
+  await page.goto("/login")
+  const alert = page.getByRole("main").getByRole("alert")
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await fillSignIn(page, "radia@example.com", password)
+    await expect(page.getByLabel("Password")).toHaveValue("")
+    await expect(alert).toHaveText(mismatch)
+  }
+  await page.goto(link)
+  await page.getByRole("button", { name: "Confirm my email" }).click()
+  await fillSignIn(page, "radia@example.com", password)
+  await expect(page).toHaveURL(/\/readers\/radia$/)
 })
 
 test("the email step sends a fresh link, to a corrected address", async ({
@@ -309,9 +360,8 @@ test("the email step sends a fresh link, to a corrected address", async ({
     "emmy@exmaple.com"
   )
   await page.goto("/login")
-  await fillSignIn(page, "Emmy", password)
-  await expect(page).toHaveURL(/\/login\/email/)
-  await fillEmailStep(page, password, "emmy@example.com")
+  await openEmailStep(page)
+  await fillEmailStep(page, "Emmy", password, "emmy@example.com")
   await expect(page.getByRole("main").getByRole("status")).toHaveText(
     "Check your email for the link. It works for 24 hours."
   )
@@ -325,7 +375,7 @@ test("the email step sends a fresh link, to a corrected address", async ({
   await page.getByRole("button", { name: "Confirm my email" }).click()
   await expect(page).toHaveURL(/\/login\?confirmed=1$/)
   expect(await addressOf("Emmy")).toBe("emmy@example.com")
-  await fillSignIn(page, "Emmy", password)
+  await fillSignIn(page, "emmy@example.com", password)
   await expect(page).toHaveURL(/\/readers\/emmy$/)
 })
 
@@ -341,11 +391,18 @@ test("the email step checks the password again and the address", async ({
     "katherine@example.com"
   )
   const before = mail.count()
-  await page.goto("/login/email?name=Katherine")
-  await fillEmailStep(page, "not the password", "katherine@example.org")
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(mismatch)
+  await page.goto("/login/email")
+  await fillEmailStep(
+    page,
+    "Katherine",
+    "not the password",
+    "katherine@example.org"
+  )
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    nameMismatch
+  )
   // The browser lets this address through; the site wants a domain with a dot.
-  await fillEmailStep(page, password, "katherine@example")
+  await fillEmailStep(page, "Katherine", password, "katherine@example")
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Enter an email address, such as ada@example.com."
   )
@@ -367,7 +424,7 @@ test("an account from before addresses meets the email step and keeps its log", 
   )
   await page.goto(link)
   await page.getByRole("button", { name: "Confirm my email" }).click()
-  await fillSignIn(page, "Dorothy", password)
+  await fillSignIn(page, "dorothy@example.com", password)
   await expect(page).toHaveURL(/\/readers\/dorothy$/)
   await addWork(page, { title: "Kindred" })
   // As if her account were older than addresses.
@@ -379,9 +436,8 @@ test("an account from before addresses meets the email step and keeps its log", 
   await expect(page).toHaveURL(/\/login\?next=%2Faccount$/)
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
 
-  await fillSignIn(page, "Dorothy", password)
-  await expect(page).toHaveURL(/\/login\/email\?name=Dorothy$/)
-  await fillEmailStep(page, password, "dorothy@example.net")
+  await openEmailStep(page)
+  await fillEmailStep(page, "Dorothy", password, "dorothy@example.net")
   await expect(page.getByRole("main").getByRole("status")).toContainText(
     "Check your email"
   )
@@ -401,7 +457,7 @@ test("an account from before addresses meets the email step and keeps its log", 
   expect((await other.request.get("/readers/dorothy")).status()).toBe(404)
   expect(await addressOf("Dorothy")).toBe("dorothy@example.net")
 
-  await fillSignIn(other, "Dorothy", password)
+  await fillSignIn(other, "dorothy@example.net", password)
   await expect(other).toHaveURL(/\/readers\/dorothy$/)
   await expect(other.getByRole("main")).toContainText("Kindred")
   await elsewhere.close()
@@ -416,10 +472,11 @@ test("the email step is of no use for a reader who has confirmed", async ({
   mail,
 }) => {
   const before = mail.count()
-  await page.goto("/login/email?name=Ada")
-  await fillEmailStep(page, passwords.Ada, "ada@example.org")
+  await page.goto("/login/email")
+  await fillEmailStep(page, "Ada", passwords.Ada, "ada@example.org")
+  // The same as for a wrong password, so a name is no way to test guesses.
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "This account's email is already confirmed. Sign in."
+    nameMismatch
   )
   expect(mail.count()).toBe(before)
   expect(await addressOf("Ada")).toBe("ada@example.com")

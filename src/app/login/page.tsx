@@ -43,12 +43,13 @@ export default async function LoginPage({
       <ActionForm action={signIn} className="mt-6 flex max-w-sm flex-col gap-4">
         <input type="hidden" name="next" value={next} />
         <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">Name</span>
+          <span className="text-sm font-medium">Email</span>
           <input
-            name="name"
+            type="email"
+            name="email"
             autoComplete="username"
             required
-            maxLength={50}
+            maxLength={254}
             className="input w-full"
           />
         </label>
@@ -66,6 +67,10 @@ export default async function LoginPage({
       </ActionForm>
       <p className="mt-6 text-sm">
         <Link href="/login/forgot">Forgot your password?</Link>
+      </p>
+      <p className="mt-2 text-sm">
+        No confirmation link, or an account without an email address?{" "}
+        <Link href="/login/email">Confirm your email</Link>.
       </p>
       <p className="mt-2 text-sm">
         No account yet? <Link href="/signup">Sign up</Link>.

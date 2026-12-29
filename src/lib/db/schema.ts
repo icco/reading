@@ -75,6 +75,23 @@ export const sessions = pgTable(
   (table) => [index("sessions_reader_id_idx").on(table.readerId)]
 )
 
+// What a program sends instead of a password to use the API as the reader.
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: id(),
+    readerId: integer("reader_id")
+      .notNull()
+      .references(() => readers.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    canWrite: boolean("can_write").notNull().default(false),
+    tokenHash: text("token_hash").notNull().unique(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("api_keys_reader_id_idx").on(table.readerId)]
+)
+
 export const entries = pgTable(
   "entries",
   {
@@ -92,8 +109,10 @@ export const entries = pgTable(
     wordCount: integer("word_count"),
     startedOn: date("started_on", { mode: "string" }),
     finishedOn: date("finished_on", { mode: "string" }),
-    // Markdown, and private to the reader also when their log is public.
+    // Markdown, and private to the reader unless notesPublic says otherwise.
     notes: text().notNull().default(""),
+    // Whether whoever may see the log may read the notes as well.
+    notesPublic: boolean("notes_public").notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [index("entries_reader_id_idx").on(table.readerId)]
