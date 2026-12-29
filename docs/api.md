@@ -50,7 +50,7 @@ curl -X POST -H "Authorization: Bearer $READING_KEY" -H "Content-Type: applicati
 
 An error is `{"error": "..."}` with one of these statuses:
 
-- `400`: the body breaks a rule, which the error names.
+- `400`: the body breaks a rule, which the error names, or is over 1 MB.
 - `401`: the key is missing, wrong or revoked.
 - `403`: the key is read-only.
 - `404`: there is no such entry of yours, or no such public log.

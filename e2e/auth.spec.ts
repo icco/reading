@@ -13,7 +13,8 @@ import {
 import { linkIn, test } from "./mail"
 
 const mismatch = "That email and password do not match."
-const nameMismatch = "That name and password do not match."
+const nameMismatch =
+  "That name and password do not match an account waiting for its email to be confirmed."
 const password = "a long enough password"
 
 // Signs up from an address of its own and returns the link that was sent.
@@ -473,8 +474,9 @@ test("the email step is of no use for a reader who has confirmed", async ({
   const before = mail.count()
   await page.goto("/login/email")
   await fillEmailStep(page, "Ada", passwords.Ada, "ada@example.org")
+  // The same as for a wrong password, so a name is no way to test guesses.
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "This account's email is already confirmed. Sign in."
+    nameMismatch
   )
   expect(mail.count()).toBe(before)
   expect(await addressOf("Ada")).toBe("ada@example.com")

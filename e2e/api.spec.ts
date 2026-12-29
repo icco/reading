@@ -9,6 +9,7 @@ import {
 import {
   makePrivate,
   makePublic,
+  passwords,
   resetDatabase,
   signIn,
   withDatabase,
@@ -27,12 +28,14 @@ function keySection(page: Page): Locator {
 async function createKey(
   page: Page,
   name: string,
-  access: "Read only" | "Read and write"
+  access: "Read only" | "Read and write",
+  password: string = passwords.Ada
 ): Promise<string> {
   await page.goto("/account")
   const section = keySection(page)
   await section.getByLabel("Name").fill(name)
   await section.getByLabel(access).check()
+  await section.getByLabel("Account password").fill(password)
   await section.getByRole("button", { name: "Create key" }).click()
   const shown = section.getByLabel("Your new key")
   await expect(shown).toHaveValue(/^reading_[A-Za-z0-9_-]{43}$/)
@@ -88,7 +91,22 @@ test("a new key is read-only unless its reader says otherwise", async ({
   const section = keySection(page)
   // Read only is the choice until another is made.
   await expect(section.getByLabel("Read only")).toBeChecked()
-  keys.grace = await createKey(page, "Hers", "Read and write")
+  // A refused form keeps the name and the choice, and makes no key.
+  const alert = section.getByRole("alert")
+  await section.getByLabel("Name").fill("   ")
+  await section.getByLabel("Read and write").check()
+  await section.getByLabel("Account password").fill(passwords.Grace)
+  await section.getByRole("button", { name: "Create key" }).click()
+  await expect(alert).toHaveText("Give the key a name.")
+  await expect(section.getByLabel("Read and write")).toBeChecked()
+  await section.getByLabel("Name").fill("Hers")
+  await section.getByLabel("Account password").fill("not the password")
+  await section.getByRole("button", { name: "Create key" }).click()
+  await expect(alert).toHaveText("Your current password is wrong.")
+  await expect(section.getByLabel("Name")).toHaveValue("Hers")
+  await expect(section.getByLabel("Read and write")).toBeChecked()
+  await expect(section).toContainText("You have no API keys.")
+  keys.grace = await createKey(page, "Hers", "Read and write", passwords.Grace)
 })
 
 test("every call needs a working key, and a session is not one", async ({
@@ -190,6 +208,12 @@ test("a mistake is explained and changes nothing", async ({ request }) => {
   })
   expect(broken.status()).toBe(400)
   expect(await broken.json()).toEqual({ error: "Send a JSON object." })
+  const huge = await request.post(ENTRIES, {
+    ...auth,
+    data: { title: "x", notes: "a".repeat(2_000_000) },
+  })
+  expect(huge.status()).toBe(400)
+  expect(await huge.json()).toEqual({ error: "Send a JSON object." })
   const { entries } = await (await request.get(ENTRIES, auth)).json()
   expect(entries).toMatchObject([{ id, title: "Piranesi" }])
   for (const missing of ["abc", "0", "999999999", "99999999999"]) {
@@ -253,6 +277,8 @@ test("a public log is read by name with its public notes only, and a private one
   const hidden = await request.get(path, theirs)
   expect(hidden.status()).toBe(404)
   expect(await hidden.text()).toBe(await missing.text())
+  // Also for its own reader, who has /entries for that.
+  expect((await request.get(path, bearer(keys.write))).status()).toBe(404)
 
   await makePublic("Ada")
   const response = await request.get(path, theirs)

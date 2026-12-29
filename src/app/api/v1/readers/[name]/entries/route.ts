@@ -12,8 +12,8 @@ export async function GET(
   const db = getDb()
   // Unlike a page, a route handler gets the name already decoded.
   const { name } = await params
-  const log = await getReaderPage(db, admitted.reader, name)
-  // A private log is refused exactly as a missing one is.
+  const log = await getReaderPage(db, null, name)
+  // A private log is refused exactly as a missing one is, also for its reader.
   if (!log) return refuse(404, "There is no such public log.")
   const entries = await listEntries(db, log.id)
   return answer({

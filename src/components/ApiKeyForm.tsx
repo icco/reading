@@ -33,7 +33,7 @@ export function ApiKeyForm({
             type="radio"
             name="access"
             value="read"
-            defaultChecked
+            defaultChecked={state.access !== "write"}
             className="radio radio-sm"
           />
           Read only
@@ -43,11 +43,21 @@ export function ApiKeyForm({
             type="radio"
             name="access"
             value="write"
+            defaultChecked={state.access === "write"}
             className="radio radio-sm"
           />
           Read and write
         </label>
       </fieldset>
+      <Field label="Account password">
+        <input
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          required
+          className="input w-full"
+        />
+      </Field>
       <SubmitButton>Create key</SubmitButton>
       <p role="alert" className="text-sm text-error empty:hidden">
         {state.error}

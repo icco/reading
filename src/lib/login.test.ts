@@ -33,9 +33,13 @@ function byName(password: string, typed = "Ada") {
 
 describe("checking a login", () => {
   it("finds the reader by what the form asks for", async () => {
-    const found = { reader: { id: ada.id, name: "Ada" } }
-    expect(await byEmail(right)).toMatchObject(found)
-    expect(await byName(right)).toMatchObject(found)
+    const mary = await addUnconfirmedReader(db, "Mary", hash)
+    expect(await byEmail(right)).toEqual({
+      reader: { id: ada.id, name: "Ada" },
+    })
+    expect(await byName(right, "mary")).toEqual({
+      reader: { id: mary.id, name: "Mary" },
+    })
     expect(await byEmail(right, "Ada")).toEqual({ refused: "mismatch" })
     expect(await byName(right, email)).toEqual({ refused: "mismatch" })
   })
@@ -49,9 +53,7 @@ describe("checking a login", () => {
     expect(await byEmail(right)).toEqual({ refused: "limited" })
   })
 
-  it("gives no fresh guesses at the other form, and does not say so", async () => {
-    for (let n = 0; n < 5; n++) await byEmail("wrong")
-    // Saying "limited" here would tell whose address was guessed at.
+  it("tells nobody by name that a password of a confirmed reader is right", async () => {
     expect(await byName(right)).toEqual({ refused: "mismatch" })
   })
 
@@ -69,17 +71,7 @@ describe("checking a login", () => {
 
   it("starts over once the reader proved who they are by mail", async () => {
     for (let n = 0; n < 5; n++) await byEmail("wrong")
-    for (let n = 0; n < 5; n++) await byName("wrong")
-    forgiveLogin(client, ada, email)
+    forgiveLogin(client, email)
     expect(await byEmail(right)).toHaveProperty("reader")
-    expect(await byName(right)).toHaveProperty("reader")
-  })
-
-  it("lets a reader with no address in by name only", async () => {
-    await addUnconfirmedReader(db, "Mary", hash)
-    expect(await byEmail(right, "mary@example.com")).toEqual({
-      refused: "mismatch",
-    })
-    expect(await byName(right, "Mary")).toHaveProperty("reader")
   })
 })

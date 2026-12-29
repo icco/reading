@@ -80,7 +80,7 @@ Entries:
 - Only the title is required. The other fields are author, link, ISBN, DOI, venue, fandom, word count, start date, finish date and notes.
 - The finish date cannot be before the start date. An entry with no finish date is under "Reading now", and the others are under the year of their finish date.
 - Only its reader can change or delete an entry. The library functions take the reader's id and enforce it.
-- Notes are Markdown, rendered without raw HTML. A private one is read from the database only for its author.
+- Notes are Markdown, rendered without raw HTML or images. A private one is read from the database only for its author.
 
 Visibility:
 
@@ -89,7 +89,7 @@ Visibility:
 
 API keys:
 
-- A key is a random token, shown once and stored hashed. It counts only while its reader has a confirmed address.
+- Making a key asks for the password, because a key outlives the session. It is a random token, shown once and stored hashed. It counts only while its reader has a confirmed address.
 - The Account page lists each key's name, access and last use, and revokes it.
 - Resetting a forgotten password revokes every key. Changing the password does not.
 - A key reads its reader's whole log with every note. Of another reader's log it reads what a visitor sees.
@@ -113,7 +113,7 @@ Password reset:
 
 Limits, all in memory, so they reset on restart:
 
-- Sign-in: five failures per email address and client address in fifteen minutes. The page that sends a confirmation link counts the same way by name, and wrong guesses at one reader count together over both pages. One client address gets fifty failures over all accounts. Using a mailed link clears the counts for its reader. An unknown address takes as long to refuse as a wrong password.
+- Sign-in: five failures per email address and client address in fifteen minutes. The page that sends a confirmation link counts the same way by name, and finds only readers with no confirmed address. One client address gets fifty failures over all accounts. Using a mailed link clears the count for its reader's address. An unknown address takes as long to refuse as a wrong password.
 - Sign-up and reset requests: five each per client address in an hour.
 - Mail: three messages to one address an hour, three for one reader, sixty for the site. A reset request counts against the address typed whether or not it has an account.
 - Lookups: 120 uncached lookups per reader in ten minutes.

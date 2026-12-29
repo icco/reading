@@ -19,6 +19,7 @@ import {
   findReaderByEmail,
   findReaderByName,
   findReaderEmail,
+  findUnconfirmedLogin,
   getReaderPage,
   readerPath,
   setPublic,
@@ -144,6 +145,21 @@ describe("a sign-in", () => {
       "ada@example.com\u0000",
     ]) {
       expect(await findLogin(db, typed)).toBeNull()
+    }
+  })
+})
+
+describe("the email step", () => {
+  it("finds only a reader with no confirmed address, by name", async () => {
+    await addReader(db, "Ada")
+    const mary = await addUnconfirmedReader(db, "Mary", "hash")
+    expect(await findUnconfirmedLogin(db, " mary ")).toEqual({
+      id: mary.id,
+      name: "Mary",
+      passwordHash: "hash",
+    })
+    for (const typed of ["Ada", "", "nobody", "Mary\u0000"]) {
+      expect(await findUnconfirmedLogin(db, typed)).toBeNull()
     }
   })
 })

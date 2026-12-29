@@ -10,11 +10,14 @@ const components: Components = {
   ),
 }
 
-// react-markdown renders no raw HTML and drops unsafe link protocols.
+// react-markdown renders no raw HTML and drops unsafe link protocols. Images go
+// as well: one could make a viewer's browser call this site as them.
 export function Markdown({ children }: { children: string }) {
   return (
     <div className="prose prose-sm max-w-none">
-      <ReactMarkdown components={components}>{children}</ReactMarkdown>
+      <ReactMarkdown components={components} disallowedElements={["img"]}>
+        {children}
+      </ReactMarkdown>
     </div>
   )
 }

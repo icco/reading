@@ -36,7 +36,8 @@ export async function choosePassword(
   )
   if (!reader) return { error: DEAD }
   const client = clientAddress((await headers()).get("x-forwarded-for"))
-  forgiveLogin(client, reader, await findReaderEmail(db, reader.id))
+  const email = await findReaderEmail(db, reader.id)
+  if (email) forgiveLogin(client, email)
   await endSession()
   redirect("/login?reset=1")
 }

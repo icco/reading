@@ -10,7 +10,6 @@ import { getDb } from "@/lib/db/client"
 import { MAX_EMAIL_LENGTH } from "@/lib/email-address"
 import { checkLogin } from "@/lib/login"
 import { clientAddress } from "@/lib/rate-limit"
-import { findReaderEmail } from "@/lib/readers"
 import { parseEmailField, safeNext } from "@/lib/validation"
 
 const MAX_NAME_LENGTH = 50
@@ -71,13 +70,10 @@ export async function sendLink(
       error:
         checked.refused === "limited"
           ? LOCKED
-          : "That name and password do not match.",
+          : "That name and password do not match an account waiting for its email to be confirmed.",
     }
   }
   const { reader } = checked
-  if (await findReaderEmail(db, reader.id)) {
-    return { error: "This account's email is already confirmed. Sign in." }
-  }
   const email = parseEmailField(form)
   if (!email.ok) return { error: email.error }
   const sent = await sendConfirmation(db, reader, email.value)

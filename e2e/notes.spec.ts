@@ -185,10 +185,11 @@ test("markup in notes is shown as text and runs nothing", async ({ page }) => {
   await page.goto("/readers/ada")
   await saveNotes(
     page,
-    '<script>window.pwned = 1</script>\n\n<img src="x" onerror="window.pwned = 1">\n\n[a link](javascript:window.pwned=1) and [safe](https://example.com/)'
+    '<script>window.pwned = 1</script>\n\n<img src="x" onerror="window.pwned = 1">\n\n[a link](javascript:window.pwned=1) and [safe](https://example.com/)\n\n![a picture](/add/lookup?q=dune)'
   )
   const note = notes(page)
   await expect(note).toContainText("a link")
+  // An image could make whoever reads the note call the site as themselves.
   await expect(note.locator("script, img")).toHaveCount(0)
   await expect(note.locator("a[href^='javascript']")).toHaveCount(0)
   await expect(note.getByRole("link", { name: "safe" })).toHaveAttribute(

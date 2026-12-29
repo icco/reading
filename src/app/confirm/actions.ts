@@ -31,7 +31,8 @@ export async function confirm(
   if (!confirmed.ok) return { error: ANSWERS[confirmed.reason] }
   const { reader } = confirmed
   const client = clientAddress((await headers()).get("x-forwarded-for"))
-  forgiveLogin(client, reader, await findReaderEmail(db, reader.id))
+  const email = await findReaderEmail(db, reader.id)
+  if (email) forgiveLogin(client, email)
   const current = await currentReader()
   redirect(current?.id === reader.id ? "/account" : "/login?confirmed=1")
 }
