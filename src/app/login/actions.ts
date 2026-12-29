@@ -8,9 +8,9 @@ import { endSession, startSession } from "@/lib/auth"
 import { sendConfirmation } from "@/lib/confirmation"
 import { getDb } from "@/lib/db/client"
 import { MAX_EMAIL_LENGTH } from "@/lib/email-address"
-import { verifyLogin } from "@/lib/password"
-import { clientAddress, loginKey, loginLimiter } from "@/lib/rate-limit"
-import { findLogin, findReaderByName, findReaderEmail } from "@/lib/readers"
+import { checkLogin } from "@/lib/login"
+import { clientAddress } from "@/lib/rate-limit"
+import { findReaderEmail } from "@/lib/readers"
 import { parseEmailField, safeNext } from "@/lib/validation"
 
 const MAX_NAME_LENGTH = 50
@@ -30,25 +30,25 @@ async function client(): Promise<string> {
 }
 
 // Neither the answer nor its timing says whether the address has an account.
-// Every attempt counts against the address typed and the client, and a right
-// password clears the count.
 export async function signIn(
   _state: FormState,
   form: FormData
 ): Promise<FormState> {
-  const email = text(form.get("email")).trim().slice(0, MAX_EMAIL_LENGTH)
-  const key = loginKey(await client(), "email", email)
-  if (!loginLimiter.attempt(key)) return { error: LOCKED }
-  const reader = await findLogin(getDb(), email)
-  const matches = await verifyLogin(
-    text(form.get("password")),
-    reader?.passwordHash ?? null
-  )
-  if (!reader || !matches) {
-    return { error: "That email and password do not match." }
+  const checked = await checkLogin(getDb(), {
+    client: await client(),
+    by: "email",
+    typed: text(form.get("email")).trim().slice(0, MAX_EMAIL_LENGTH),
+    password: text(form.get("password")),
+  })
+  if ("refused" in checked) {
+    return {
+      error:
+        checked.refused === "limited"
+          ? LOCKED
+          : "That email and password do not match.",
+    }
   }
-  loginLimiter.reset(key)
-  await startSession(reader.id)
+  await startSession(checked.reader.id)
   redirect(safeNext(form.get("next")))
 }
 
@@ -59,19 +59,22 @@ export async function sendLink(
   _state: FormState,
   form: FormData
 ): Promise<FormState> {
-  const name = text(form.get("name")).trim().slice(0, MAX_NAME_LENGTH)
-  const key = loginKey(await client(), "name", name)
-  if (!loginLimiter.attempt(key)) return { error: LOCKED }
   const db = getDb()
-  const reader = await findReaderByName(db, name)
-  const matches = await verifyLogin(
-    text(form.get("password")),
-    reader?.passwordHash ?? null
-  )
-  if (!reader || !matches) {
-    return { error: "That name and password do not match." }
+  const checked = await checkLogin(db, {
+    client: await client(),
+    by: "name",
+    typed: text(form.get("name")).trim().slice(0, MAX_NAME_LENGTH),
+    password: text(form.get("password")),
+  })
+  if ("refused" in checked) {
+    return {
+      error:
+        checked.refused === "limited"
+          ? LOCKED
+          : "That name and password do not match.",
+    }
   }
-  loginLimiter.reset(key)
+  const { reader } = checked
   if (await findReaderEmail(db, reader.id)) {
     return { error: "This account's email is already confirmed. Sign in." }
   }

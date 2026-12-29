@@ -323,6 +323,30 @@ test("a reader who has not confirmed is refused like anyone else and pointed to 
   expect(await page.content()).not.toContain("lise@example.com")
 })
 
+test("a reader locked out before confirming signs in at once after it", async ({
+  page,
+  mail,
+}) => {
+  const link = await signUpUnconfirmed(
+    page,
+    mail,
+    "203.0.113.45",
+    "Radia",
+    "radia@example.com"
+  )
+  await page.goto("/login")
+  const alert = page.getByRole("main").getByRole("alert")
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await fillSignIn(page, "radia@example.com", password)
+    await expect(page.getByLabel("Password")).toHaveValue("")
+    await expect(alert).toHaveText(mismatch)
+  }
+  await page.goto(link)
+  await page.getByRole("button", { name: "Confirm my email" }).click()
+  await fillSignIn(page, "radia@example.com", password)
+  await expect(page).toHaveURL(/\/readers\/radia$/)
+})
+
 test("the email step sends a fresh link, to a corrected address", async ({
   page,
   mail,

@@ -18,6 +18,16 @@ function fail(limiter: FailureLimiter, key: string, times: number, at = 0) {
 }
 
 describe("the failure limiter", () => {
+  it("takes back one attempt that succeeded", () => {
+    const limiter = new FailureLimiter(2, 1000)
+    limiter.recordFailure("ada", 0)
+    limiter.recordFailure("ada", 1)
+    limiter.forgive("ada")
+    expect(limiter.isBlocked("ada", 2)).toBe(false)
+    limiter.recordFailure("ada", 2)
+    expect(limiter.isBlocked("ada", 3)).toBe(true)
+  })
+
   it("allows four failures", () => {
     const limiter = new FailureLimiter()
     expect(limiter.isBlocked("ada", 0)).toBe(false)

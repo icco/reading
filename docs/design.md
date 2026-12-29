@@ -113,7 +113,7 @@ Password reset:
 
 Limits, all in memory, so they reset on restart:
 
-- Sign-in: five failures per email address and client address in fifteen minutes. The page that sends a confirmation link counts the same way by name. An unknown address takes as long to refuse as a wrong password.
+- Sign-in: five failures per email address and client address in fifteen minutes. The page that sends a confirmation link counts the same way by name, and wrong guesses at one reader count together over both pages. One client address gets fifty failures over all accounts. Using a mailed link clears the counts for its reader. An unknown address takes as long to refuse as a wrong password.
 - Sign-up and reset requests: five each per client address in an hour.
 - Mail: three messages to one address an hour, three for one reader, sixty for the site. A reset request counts against the address typed whether or not it has an account.
 - Lookups: 120 uncached lookups per reader in ten minutes.

@@ -1,11 +1,15 @@
 "use server"
 
+import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
 import type { FormState } from "@/components/ActionForm"
 import { currentReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
 import { confirmEmail } from "@/lib/email-tokens"
+import { forgiveLogin } from "@/lib/login"
+import { clientAddress } from "@/lib/rate-limit"
+import { findReaderEmail } from "@/lib/readers"
 
 const ANSWERS = {
   invalid: "This link no longer works. Sign in to get a new one.",
@@ -22,10 +26,12 @@ export async function confirm(
 ): Promise<FormState> {
   const token = form.get("token")
   if (typeof token !== "string") return { error: ANSWERS.invalid }
-  const confirmed = await confirmEmail(getDb(), token)
+  const db = getDb()
+  const confirmed = await confirmEmail(db, token)
   if (!confirmed.ok) return { error: ANSWERS[confirmed.reason] }
+  const { reader } = confirmed
+  const client = clientAddress((await headers()).get("x-forwarded-for"))
+  forgiveLogin(client, reader, await findReaderEmail(db, reader.id))
   const current = await currentReader()
-  redirect(
-    current?.id === confirmed.reader.id ? "/account" : "/login?confirmed=1"
-  )
+  redirect(current?.id === reader.id ? "/account" : "/login?confirmed=1")
 }

@@ -34,6 +34,11 @@ export class FailureLimiter {
     this.failures.delete(key)
   }
 
+  // Takes back the newest attempt, for one that succeeded.
+  forgive(key: string): void {
+    this.failures.set(key, (this.failures.get(key) ?? []).slice(0, -1))
+  }
+
   private recent(key: string, now: number): number[] {
     const times = this.failures.get(key) ?? []
     return times.filter((time) => now - time < this.windowMs)
@@ -47,16 +52,8 @@ export class FailureLimiter {
   }
 }
 
+// Password checks on the Account page, per reader.
 export const loginLimiter = new FailureLimiter()
-
-// Sign-in counts by email address and the email step by name.
-export function loginKey(
-  client: string,
-  by: "email" | "name",
-  typed: string
-): string {
-  return `${by}|${client}|${typed.trim().toLowerCase()}`
-}
 
 // Sign-ups from one address in an hour. Every attempt counts and none is
 // forgiven, so this one is never reset.
