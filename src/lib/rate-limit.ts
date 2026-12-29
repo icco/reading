@@ -49,6 +49,15 @@ export class FailureLimiter {
 
 export const loginLimiter = new FailureLimiter()
 
+// Sign-in counts by email address and the email step by name.
+export function loginKey(
+  client: string,
+  by: "email" | "name",
+  typed: string
+): string {
+  return `${by}|${client}|${typed.trim().toLowerCase()}`
+}
+
 // Sign-ups from one address in an hour. Every attempt counts and none is
 // forgiven, so this one is never reset.
 export const signUpLimiter = new FailureLimiter(5, 3_600_000)

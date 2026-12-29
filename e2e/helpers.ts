@@ -56,8 +56,16 @@ export function nav(page: Page) {
   return page.getByRole("banner")
 }
 
-export async function fillSignIn(page: Page, name: string, password: string) {
-  await page.getByLabel("Name").fill(name)
+// A test may have changed the address since the reader was created.
+async function emailOf(name: string): Promise<string> {
+  return withDatabase(async (sql) => {
+    const [reader] = await sql`SELECT email FROM readers WHERE name = ${name}`
+    return reader.email
+  })
+}
+
+export async function fillSignIn(page: Page, email: string, password: string) {
+  await page.getByLabel("Email").fill(email)
   await page.getByLabel("Password").fill(password)
   await page.getByRole("button", { name: "Sign in" }).click()
 }
@@ -68,7 +76,7 @@ export async function signIn(
   password: string = passwords[name]
 ) {
   await page.goto("/login")
-  await fillSignIn(page, name, password)
+  await fillSignIn(page, await emailOf(name), password)
   await expect(nav(page).getByRole("link", { name: "Account" })).toBeVisible()
 }
 

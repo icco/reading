@@ -17,7 +17,7 @@ const ANSWER =
 const CHANGED = "Your password is changed. Sign in."
 const DEAD = "This link no longer works"
 const DEAD_PRESSED = "This link no longer works. Ask for a new one."
-const MISMATCH = "That name and password do not match."
+const MISMATCH = "That email and password do not match."
 
 // The limit on requests counts per client, so each test asks from its own.
 async function from(page: Page, address: string) {
@@ -110,9 +110,9 @@ test("a reader who forgot their password resets it by email and signs in", async
   await expect(answer(page)).toHaveText(CHANGED)
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
 
-  await fillSignIn(page, "Jean", old)
+  await fillSignIn(page, "jean@example.com", old)
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(MISMATCH)
-  await fillSignIn(page, "Jean", fresh)
+  await fillSignIn(page, "jean@example.com", fresh)
   await expect(page).toHaveURL(/\/readers\/jean$/)
 })
 
@@ -143,7 +143,7 @@ test("opening the link changes nothing, and it works once", async ({
   // What a mail scanner or a link preview does.
   expect((await page.request.get(link)).status()).toBe(200)
   await page.goto("/login")
-  await fillSignIn(page, "Kathleen", old)
+  await fillSignIn(page, "kathleen@example.com", old)
   await expect(page).toHaveURL(/\/readers\/kathleen$/)
 
   const other = await context.newPage()
@@ -169,7 +169,7 @@ test("opening the link changes nothing, and it works once", async ({
   )
   await other.close()
   await page.goto("/login")
-  await fillSignIn(page, "Kathleen", fresh)
+  await fillSignIn(page, "kathleen@example.com", fresh)
   await expect(page).toHaveURL(/\/readers\/kathleen$/)
 })
 
@@ -188,7 +188,7 @@ test("the new password must follow the rules, and the link survives a refusal", 
   await expect(page).toHaveURL(/\/reset\?token=/)
   await choose(page, fresh)
   await expect(page).toHaveURL(/\/login\?reset=1$/)
-  await fillSignIn(page, "Marlyn", fresh)
+  await fillSignIn(page, "marlyn@example.com", fresh)
   await expect(page).toHaveURL(/\/readers\/marlyn$/)
 })
 
@@ -208,7 +208,7 @@ test("a link stops working after one hour", async ({ page, mail }) => {
   ).toBeVisible()
   await expect(main.getByRole("button")).toHaveCount(0)
   await page.goto("/login")
-  await fillSignIn(page, "Ruth", old)
+  await fillSignIn(page, "ruth@example.com", old)
   await expect(page).toHaveURL(/\/readers\/ruth$/)
 })
 
@@ -235,7 +235,7 @@ test("a reset ends the reader's sessions and a pending address link", async ({
   await from(page, "203.0.113.67")
   await addReader("Adele", old)
   await page.goto("/login")
-  await fillSignIn(page, "Adele", old)
+  await fillSignIn(page, "adele@example.com", old)
   await expect(page).toHaveURL(/\/readers\/adele$/)
   await page.goto("/account")
   await page.getByLabel("New email", { exact: true }).fill("adele@example.org")
@@ -309,7 +309,7 @@ test("the page works the same for a signed-in reader, and the Account page links
   await from(page, "203.0.113.71")
   await addReader("Karen", old)
   await page.goto("/login")
-  await fillSignIn(page, "Karen", old)
+  await fillSignIn(page, "karen@example.com", old)
   await expect(page).toHaveURL(/\/readers\/karen$/)
   await page.goto("/account")
   await page
@@ -334,7 +334,7 @@ test("a reset in a browser where another reader is signed in leaves nobody signe
   await addReader("Lynn", old)
   await addReader("Annie", old)
   await page.goto("/login")
-  await fillSignIn(page, "Lynn", old)
+  await fillSignIn(page, "lynn@example.com", old)
   await expect(page).toHaveURL(/\/readers\/lynn$/)
 
   await page.goto(await resetLink(page, mail, "annie@example.com"))
@@ -344,7 +344,7 @@ test("a reset in a browser where another reader is signed in leaves nobody signe
   await expect(answer(page)).toHaveText(CHANGED)
   await expect(nav(page).getByRole("link", { name: "Sign in" })).toBeVisible()
   // Lynn's password is as it was.
-  await fillSignIn(page, "Lynn", old)
+  await fillSignIn(page, "lynn@example.com", old)
   await expect(page).toHaveURL(/\/readers\/lynn$/)
 })
 
@@ -357,12 +357,12 @@ test("a reader locked out by wrong guesses signs in at once after a reset", asyn
   await page.goto("/login")
   const alert = page.getByRole("main").getByRole("alert")
   for (let guess = 0; guess < 5; guess++) {
-    await fillSignIn(page, "Sophie", `wrong guess ${guess}`)
+    await fillSignIn(page, "sophie@example.com", `wrong guess ${guess}`)
     // The form empties its password field once the answer is in.
     await expect(page.getByLabel("Password")).toHaveValue("")
     await expect(alert).toHaveText(MISMATCH)
   }
-  await fillSignIn(page, "Sophie", old)
+  await fillSignIn(page, "sophie@example.com", old)
   await expect(alert).toHaveText(
     "Too many attempts. Try again in a few minutes."
   )
@@ -370,6 +370,6 @@ test("a reader locked out by wrong guesses signs in at once after a reset", asyn
   await page.goto(await resetLink(page, mail, "sophie@example.com"))
   await choose(page, fresh)
   await expect(page).toHaveURL(/\/login\?reset=1$/)
-  await fillSignIn(page, "Sophie", fresh)
+  await fillSignIn(page, "sophie@example.com", fresh)
   await expect(page).toHaveURL(/\/readers\/sophie$/)
 })

@@ -244,9 +244,9 @@ test("a reader deletes their account and everything in it", async ({
 
   await other.goto("/account")
   await expect(other).toHaveURL(/\/login\?next=%2Faccount$/)
-  await fillSignIn(other, "Grace", passwords.Grace)
+  await fillSignIn(other, "grase@example.com", passwords.Grace)
   await expect(other.getByRole("main").getByRole("alert")).toHaveText(
-    "That name and password do not match."
+    "That email and password do not match."
   )
   await elsewhere.close()
 })
@@ -270,7 +270,7 @@ test("a deleted reader's name is free to sign up with again", async ({
   await page.goto(linkIn(message.text))
   await page.getByRole("button", { name: "Confirm my email" }).click()
   await expect(page).toHaveURL(/\/login\?confirmed=1$/)
-  await fillSignIn(page, "Grace", "another password")
+  await fillSignIn(page, "grace@example.com", "another password")
   await expect(page).toHaveURL(/\/readers\/grace$/)
   await expect(page.getByRole("main")).toContainText("Nothing here yet.")
 })

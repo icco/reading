@@ -86,6 +86,24 @@ export async function findReaderByEmail(
   return reader?.email ? { ...reader, email: reader.email } : null
 }
 
+// What signing in needs. Only a confirmed address finds a reader.
+export async function findLogin(
+  db: Db,
+  email: string
+): Promise<(Reader & { passwordHash: string }) | null> {
+  const trimmed = email.trim()
+  if (!trimmed || trimmed.includes("\u0000")) return null
+  const [reader] = await db
+    .select({
+      id: readers.id,
+      name: readers.name,
+      passwordHash: readers.passwordHash,
+    })
+    .from(readers)
+    .where(sql`lower(${readers.email}) = lower(${trimmed})`)
+  return reader ?? null
+}
+
 // Null until the reader has confirmed an address.
 export async function findReaderEmail(
   db: Db,

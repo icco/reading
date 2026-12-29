@@ -14,23 +14,17 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
-// Reached from sign-in when the password was right and the account has no
-// confirmed address. The page itself gives nothing away: the form checks the
-// password again.
-export default async function EmailStepPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ name?: string | string[] }>
-}) {
+// For a reader with no confirmed address, who cannot sign in without one.
+export default async function EmailStepPage() {
   const reader = await currentReader()
   if (reader) redirect(readerPath(reader.name))
-  const { name } = await searchParams
   return (
     <>
       <h1>Confirm your email to sign in</h1>
       <p className="mt-4 max-w-prose">
-        Your account has no confirmed email address. Enter your password and
-        your address, and we will send a link to confirm it.
+        Signing in takes a confirmed email address. If yours is not confirmed
+        yet, enter your name, your password and your address, and we will send a
+        link.
       </p>
       <ActionForm
         action={sendLink}
@@ -43,7 +37,6 @@ export default async function EmailStepPage({
             autoComplete="username"
             required
             maxLength={50}
-            defaultValue={typeof name === "string" ? name.slice(0, 50) : ""}
             className="input w-full"
           />
         </label>
