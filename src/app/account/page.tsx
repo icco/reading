@@ -2,18 +2,23 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 import { ActionForm } from "@/components/ActionForm"
+import { ApiKeyForm } from "@/components/ApiKeyForm"
 import { SubmitButton } from "@/components/SubmitButton"
+import { type ApiKey, listApiKeys } from "@/lib/api-keys"
 import { requireReader } from "@/lib/auth"
 import { getDb } from "@/lib/db/client"
+import { formatMoment } from "@/lib/format"
 import { MIN_PASSWORD_LENGTH } from "@/lib/password"
 import { findReaderByName, findReaderEmail, readerPath } from "@/lib/readers"
 import { site } from "@/lib/site"
 
 import { signOut } from "../login/actions"
 import {
+  addApiKey,
   changeEmail,
   changePassword,
   deleteAccount,
+  revokeApiKey,
   setVisibility,
 } from "./actions"
 
@@ -22,11 +27,36 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
+function KeyRow({ item }: { item: ApiKey }) {
+  const on = (moment: Date) => formatMoment(moment, site.timeZone)
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-base-200 py-3">
+      <div className="min-w-0">
+        <div className="font-medium break-words">{item.name}</div>
+        <div className="text-sm opacity-70">
+          {item.canWrite ? "Read and write" : "Read only"}. Created{" "}
+          {on(item.createdAt)}.{" "}
+          {item.lastUsedAt
+            ? `Last used ${on(item.lastUsedAt)}.`
+            : "Never used."}
+        </div>
+      </div>
+      <form action={revokeApiKey}>
+        <input type="hidden" name="keyId" value={item.id} />
+        <SubmitButton className="btn btn-sm">
+          Revoke<span className="sr-only"> {item.name}</span>
+        </SubmitButton>
+      </form>
+    </li>
+  )
+}
+
 export default async function AccountPage() {
   const reader = await requireReader("/account")
   const isPublic =
     (await findReaderByName(getDb(), reader.name))?.isPublic ?? false
   const email = await findReaderEmail(getDb(), reader.id)
+  const keys = await listApiKeys(getDb(), reader.id)
   const path = readerPath(reader.name)
   return (
     <>
@@ -127,6 +157,27 @@ export default async function AccountPage() {
       <p className="mt-4 text-sm">
         <Link href="/login/forgot">Forgot your password?</Link>
       </p>
+      <section aria-labelledby="api-keys">
+        <h2 id="api-keys" className="mt-10 text-xl">
+          API keys
+        </h2>
+        <p className="mt-4 max-w-prose">
+          A key lets a program use the{" "}
+          <a href={`${site.repository}/blob/main/docs/api.md`}>API</a> as you.
+          It can read your whole log, private notes included. Resetting a
+          forgotten password revokes every key.
+        </p>
+        {keys.length === 0 ? (
+          <p className="mt-4">You have no API keys.</p>
+        ) : (
+          <ul className="mt-4">
+            {keys.map((item) => (
+              <KeyRow key={item.id} item={item} />
+            ))}
+          </ul>
+        )}
+        <ApiKeyForm action={addApiKey} />
+      </section>
       <h2 className="mt-10 text-xl">Delete account</h2>
       <p className="mt-4">
         This removes you and your whole reading log: every entry, reading and

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
 import type { FormState } from "@/components/ActionForm"
+import { createApiKey, deleteApiKey } from "@/lib/api-keys"
 import { endSession, requireReader, sessionToken } from "@/lib/auth"
 import { sendConfirmation } from "@/lib/confirmation"
 import { getDb } from "@/lib/db/client"
@@ -22,7 +23,7 @@ import {
   updatePassword,
 } from "@/lib/readers"
 import { deleteOtherSessions } from "@/lib/sessions"
-import { parseEmailField } from "@/lib/validation"
+import { parseApiKey, parseEmailField, parseId } from "@/lib/validation"
 
 const NOT_SENT = {
   off: "Mail is not set up, so a link cannot be sent.",
@@ -109,6 +110,32 @@ export async function setVisibility(form: FormData): Promise<void> {
   if (choice !== "true" && choice !== "false") return
   await setPublic(getDb(), reader.id, choice === "true")
   revalidatePath("/", "layout")
+}
+
+export interface ApiKeyFormState {
+  error?: string
+  // What was typed, for a form that was refused.
+  name?: string
+  key?: string
+}
+
+export async function addApiKey(
+  _state: ApiKeyFormState,
+  form: FormData
+): Promise<ApiKeyFormState> {
+  const reader = await requireReader("/account")
+  const input = parseApiKey(form)
+  if (!input.ok) return { error: input.error, name: text(form.get("name")) }
+  const key = await createApiKey(getDb(), reader.id, input.value)
+  revalidatePath("/account")
+  return { key }
+}
+
+export async function revokeApiKey(form: FormData): Promise<void> {
+  const reader = await requireReader("/account")
+  const id = parseId(form.get("keyId"))
+  if (id !== null) await deleteApiKey(getDb(), reader.id, id)
+  revalidatePath("/account")
 }
 
 export async function deleteAccount(

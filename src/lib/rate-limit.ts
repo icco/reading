@@ -65,6 +65,11 @@ export const signUpLimiter = new FailureLimiter(5, 3_600_000)
 // Uncached lookups per reader in ten minutes.
 export const lookupLimiter = new FailureLimiter(120, 600_000)
 
+export const API_WINDOW_SECONDS = 300
+
+// API requests per reader, whichever of their keys they use.
+export const apiLimiter = new FailureLimiter(300, API_WINDOW_SECONDS * 1000)
+
 const HOUR_MS = 3_600_000
 const mailToAddress = new FailureLimiter(3, HOUR_MS)
 const mailForReader = new FailureLimiter(3, HOUR_MS)

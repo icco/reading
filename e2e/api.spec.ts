@@ -95,12 +95,13 @@ test("every call needs a working key, and a session is not one", async ({
   page,
 }) => {
   await signIn(page, "Ada")
-  for (const headers of [
+  const attempts: Record<string, string>[] = [
     {},
     { Authorization: "Bearer nope" },
     { Authorization: `Basic ${keys.read}` },
     { Authorization: `Bearer ${keys.read}x` },
-  ]) {
+  ]
+  for (const headers of attempts) {
     for (const path of [
       ENTRIES,
       `${ENTRIES}/1`,
