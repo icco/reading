@@ -12,6 +12,7 @@ A place where anyone can keep a log of what they read: books, papers and fanfic,
 - Each reader has their own log, private until they make it public.
 - Adding takes a title. Suggestions from real catalogs fill in the rest.
 - A reader who forgot their password gets back in on their own.
+- A reader's own programs can read and write their log.
 
 ## Non-goals
 
@@ -19,13 +20,14 @@ A place where anyone can keep a log of what they read: books, papers and fanfic,
 - Ratings, reviews, shelves, tags, reading goals, feeds.
 - A list, directory or search of readers, or following other readers.
 - Admin accounts, a moderation page or operator commands.
-- Privacy per entry. Visibility is one switch for the whole log.
+- Privacy per entry. Visibility is one switch for the whole log, and one per note.
+- An API without a key, OAuth, or webhooks.
 - Suggestions for fanfic. AO3 refuses requests from servers, so a fic is typed in by hand.
 - Mail other than the confirmation and reset links, and HTML mail.
 
 ## Anti-goals
 
-- A note reaching anyone but its author.
+- A note reaching anyone but its author, unless they chose to show it.
 - Anything in a private log reaching anyone else through a page, route, error, title or sitemap.
 - A reader changing or deleting something another reader owns.
 - A reader's address reaching anyone but that reader, on a page or in an error, title or log line.
@@ -38,7 +40,10 @@ A place where anyone can keep a log of what they read: books, papers and fanfic,
 
 - Anyone can create an account. Invite links and sign-up that waits for approval were the alternatives. Open sign-up means no signed-in reader is trusted, which is why readers are kept apart everywhere else.
 - A log entry is one row: a title, its details, the dates and the notes. Earlier versions had works shared between readers, then a work per reader with several readings and a kind. Both were dropped: reading something again is a new entry, and an entry has no page of its own.
-- Notes are visible only to their author, also on a public log.
+- Notes are visible only to their author until they show one on their public log. Showing a note is a choice per entry and off by default, so making a log public never reveals a note.
+- Sign-in asks for the email address, not the name. Names are public, so a name would give away half of what signing in takes.
+- The API takes only a key, never the session cookie, so another site cannot make a signed-in browser call it. Each key is read-only or read-write, so one given to another tool can be harmless.
+- Public logs need a key too. One rule covers every call, and the limit counts per reader.
 - Data access is Drizzle on the `postgres` driver, with generated SQL migrations applied when the server starts.
 - A reader cannot sign in until they have confirmed an address. Signing in at once with a private log would let unconfirmed accounts store data.
 - No link signs anyone in. Every session starts from the password, so a mistyped address never opens a log to a stranger.
@@ -53,12 +58,13 @@ A place where anyone can keep a log of what they read: books, papers and fanfic,
 - `/`: what the site is, with links to sign up and sign in. A signed-in reader goes to their own log.
 - `/signup`: a name, an email address and the password twice. It answers "Check your email" and signs nobody in.
 - `/confirm`: the page a confirmation link opens. Its button confirms the address.
-- `/login`: name and password. A reader with no confirmed address is sent to `/login/email` to have a link sent, which checks the password again.
+- `/login`: email address and password. It links to `/login/email`, where a reader with no confirmed address has a link sent. That page asks for the name and password, because no address finds them yet.
 - `/login/forgot`: an email field. The answer is the same whatever address is typed.
 - `/reset`: the page a reset link opens. It asks for the new password twice, ends the reader's sessions and signs nobody in.
-- `/readers/<name>`: the log. "Reading now" on top, then one section per year of the finish date, newest first. An entry opens in place to show its details. Its owner also sees their notes and can edit or delete it there.
+- `/readers/<name>`: the log. "Reading now" on top, then one section per year of the finish date, newest first. An entry opens in place to show its details. Others see its note if it is public. Its owner sees every note and can edit or delete the entry there.
 - `/add`: a title box with suggestions and a notes field. Enter logs the title as finished today, picking a suggestion opens the full form filled in, and "Add details first" opens it with what was typed.
-- `/account`: the reader's address, forms to change the password and the address, the switch between private and public, sign out and delete account.
+- `/account`: the reader's address, forms to change the password and the address, the switch between private and public, the API keys, sign out and delete account.
+- `/api/v1`: the API, described in [api.md](api.md).
 
 ## Rules
 
@@ -74,12 +80,20 @@ Entries:
 - Only the title is required. The other fields are author, link, ISBN, DOI, venue, fandom, word count, start date, finish date and notes.
 - The finish date cannot be before the start date. An entry with no finish date is under "Reading now", and the others are under the year of their finish date.
 - Only its reader can change or delete an entry. The library functions take the reader's id and enforce it.
-- Notes are Markdown, rendered without raw HTML, and read from the database only for their author.
+- Notes are Markdown, rendered without raw HTML. A private one is read from the database only for its author.
 
 Visibility:
 
 - A private log answers 404 to everyone but its reader, exactly as a missing one does.
-- A log page is marked `noindex`, links in entries carry `rel="nofollow ugc noopener noreferrer"`, and the sitemap lists only the home page.
+- A log page is marked `noindex`, links in entries and notes carry `rel="nofollow ugc noopener noreferrer"`, and the sitemap lists only the home page.
+
+API keys:
+
+- A key is a random token, shown once and stored hashed. It counts only while its reader has a confirmed address.
+- The Account page lists each key's name, access and last use, and revokes it.
+- Resetting a forgotten password revokes every key. Changing the password does not.
+- A key reads its reader's whole log with every note. Of another reader's log it reads what a visitor sees.
+- Entries sent as JSON follow the same rules as the forms.
 
 Email addresses:
 
@@ -95,14 +109,15 @@ Password reset:
 - The address typed is matched against confirmed addresses, and the message goes to the address as stored.
 - Before it answers, the page only checks the shape of the address and counts the request against the client. Everything that depends on the address runs after the response, through `after` from `next/server`.
 - A reset link works once, for one hour. A reader has at most one.
-- Resetting removes the reader's reset and confirmation links and ends all of their sessions, in one transaction with the new password.
+- Resetting removes the reader's reset and confirmation links and API keys and ends all of their sessions, in one transaction with the new password.
 
 Limits, all in memory, so they reset on restart:
 
-- Sign-in: five failures per name and client address in fifteen minutes.
+- Sign-in: five failures per email address and client address in fifteen minutes. The page that sends a confirmation link counts the same way by name. An unknown address takes as long to refuse as a wrong password.
 - Sign-up and reset requests: five each per client address in an hour.
 - Mail: three messages to one address an hour, three for one reader, sixty for the site. A reset request counts against the address typed whether or not it has an account.
 - Lookups: 120 uncached lookups per reader in ten minutes.
+- API: 300 requests per reader in five minutes, over all of their keys.
 
 ## Lookup
 
@@ -118,6 +133,7 @@ Limits, all in memory, so they reset on restart:
 
 - `readers`: name, password hash, whether the log is public, the confirmed address.
 - `entries`: one row per log entry, deleted with its reader.
+- `api_keys`: name, access, hashed token and last use, deleted with their reader.
 - `sessions`, `email_tokens`, `password_tokens`: hashed tokens with an expiry, deleted with their reader. `password_tokens` allows one row per reader.
 
 The schema is `src/lib/db/schema.ts` and the migrations are in `drizzle/`.
