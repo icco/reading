@@ -75,6 +75,23 @@ export const sessions = pgTable(
   (table) => [index("sessions_reader_id_idx").on(table.readerId)]
 )
 
+// What a program sends instead of a password to use the API as the reader.
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: id(),
+    readerId: integer("reader_id")
+      .notNull()
+      .references(() => readers.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    canWrite: boolean("can_write").notNull().default(false),
+    tokenHash: text("token_hash").notNull().unique(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("api_keys_reader_id_idx").on(table.readerId)]
+)
+
 export const entries = pgTable(
   "entries",
   {

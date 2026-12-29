@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm"
 
 import type { Db } from "./db/client"
 import { entries } from "./db/schema"
-import type { EntryInput, ReadingDates, WorkInput } from "./validation"
+import type { EntryInput, Parsed, ReadingDates, WorkInput } from "./validation"
 
 interface StoredEntry extends WorkInput, ReadingDates {
   id: number
@@ -66,6 +66,19 @@ export async function listOwnEntries(
     .orderBy(...newestFirst)
 }
 
+// Null when the entry is not the reader's own. Private notes included.
+export async function findOwnEntry(
+  db: Db,
+  readerId: number,
+  id: number
+): Promise<OwnEntry | null> {
+  const [entry] = await db
+    .select(own)
+    .from(entries)
+    .where(and(eq(entries.id, id), eq(entries.readerId, readerId)))
+  return entry ?? null
+}
+
 export async function addEntry(
   db: Db,
   readerId: number,
@@ -91,6 +104,30 @@ export async function updateEntry(
     .where(and(eq(entries.id, id), eq(entries.readerId, readerId)))
     .returning({ id: entries.id })
   return updated.length > 0
+}
+
+// Works out the new entry from the stored one, which stays locked meanwhile, so
+// changes to different fields at once are both kept. Null when the entry is
+// not the reader's own.
+export async function changeEntry(
+  db: Db,
+  readerId: number,
+  id: number,
+  change: (stored: OwnEntry) => Parsed<EntryInput>
+): Promise<Parsed<OwnEntry> | null> {
+  const mine = and(eq(entries.id, id), eq(entries.readerId, readerId))
+  return db.transaction(async (tx) => {
+    const [stored] = await tx
+      .select(own)
+      .from(entries)
+      .where(mine)
+      .for("update")
+    if (!stored) return null
+    const changed = change(stored)
+    if (!changed.ok) return changed
+    await tx.update(entries).set(changed.value).where(mine)
+    return { ok: true, value: { ...changed.value, id } }
+  })
 }
 
 // False when the entry is not the reader's own.

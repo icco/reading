@@ -3,12 +3,15 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { addReader, entryInput, resetDb, testDb } from "./db/testing"
 import {
   addEntry,
+  changeEntry,
   deleteEntry,
+  findOwnEntry,
   listEntries,
   listOwnEntries,
   updateEntry,
 } from "./entries"
 import type { Reader } from "./readers"
+import type { EntryInput } from "./validation"
 
 const db = testDb()
 let ada: Reader
@@ -129,6 +132,51 @@ describe("editing an entry", () => {
 
   it("is refused for an entry that does not exist", async () => {
     expect(await updateEntry(db, ada.id, 999999, changed)).toBe(false)
+  })
+})
+
+describe("changing part of an entry", () => {
+  it("hands over the stored entry and saves what comes back", async () => {
+    const id = await addEntry(db, ada.id, entryInput({ notes: "Anarres" }))
+    const answer = await changeEntry(db, ada.id, id, (stored) => {
+      expect(stored).toEqual({ ...entryInput({ notes: "Anarres" }), id })
+      return { ok: true, value: entryInput({ title: "Piranesi" }) }
+    })
+    const saved = { ...entryInput({ title: "Piranesi" }), id }
+    expect(answer).toEqual({ ok: true, value: saved })
+    expect(await findOwnEntry(db, ada.id, id)).toEqual(saved)
+  })
+
+  it("saves nothing when the change is refused", async () => {
+    const id = await addEntry(db, ada.id, entryInput())
+    const refusal = { ok: false as const, error: "No." }
+    expect(await changeEntry(db, ada.id, id, () => refusal)).toEqual(refusal)
+    expect(await findOwnEntry(db, ada.id, id)).toEqual({ ...entryInput(), id })
+  })
+
+  it("loses neither of two changes made at once", async () => {
+    const id = await addEntry(db, ada.id, entryInput())
+    const set = (fields: Partial<EntryInput>) =>
+      changeEntry(db, ada.id, id, ({ title, notes }) => ({
+        ok: true,
+        value: entryInput({ title, notes, ...fields }),
+      }))
+    await Promise.all([set({ title: "Piranesi" }), set({ notes: "Vast" })])
+    expect(await findOwnEntry(db, ada.id, id)).toMatchObject({
+      title: "Piranesi",
+      notes: "Vast",
+    })
+  })
+
+  it("finds nothing for another reader or a missing entry", async () => {
+    const id = await addEntry(db, ada.id, entryInput())
+    const never = () => {
+      throw new Error("asked for a change to an entry that is not theirs")
+    }
+    expect(await changeEntry(db, grace.id, id, never)).toBeNull()
+    expect(await changeEntry(db, ada.id, 999999, never)).toBeNull()
+    expect(await findOwnEntry(db, grace.id, id)).toBeNull()
+    expect(await findOwnEntry(db, ada.id, 999999)).toBeNull()
   })
 })
 

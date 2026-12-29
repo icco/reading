@@ -3,15 +3,18 @@ import { describe, expect, it } from "vitest"
 import { EMAIL_RULE } from "./email-address"
 import { NAME_RULE } from "./names"
 import {
+  parseApiKey,
   parseDates,
   parseEmailField,
   parseEntry,
+  parseEntryJson,
   parseId,
   parseNewPassword,
   parseSignUp,
   parseWork,
   safeNext,
 } from "./validation"
+import { emptyWork, valuesOfEntry } from "./work-form"
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData()
@@ -502,5 +505,135 @@ describe("safeNext", () => {
     7,
   ])("sends %j home", (path) => {
     expect(safeNext(path)).toBe("/")
+  })
+})
+
+describe("parseEntryJson", () => {
+  const stored = {
+    title: "The Dispossessed",
+    creators: "Ursula K. Le Guin",
+    url: null,
+    isbn: null,
+    venue: null,
+    doi: null,
+    fandom: null,
+    wordCount: 12000,
+    startedOn: "2026-12-01",
+    finishedOn: null,
+    notes: "Anarres",
+    notesPublic: true,
+  }
+
+  it("fills in what was left out of a new entry", () => {
+    expect(
+      parseEntryJson({ title: " Kindred ", wordCount: 90000 }, emptyWork())
+    ).toEqual({
+      ok: true,
+      value: {
+        title: "Kindred",
+        creators: "",
+        url: null,
+        isbn: null,
+        venue: null,
+        doi: null,
+        fandom: null,
+        wordCount: 90000,
+        startedOn: null,
+        finishedOn: null,
+        notes: "",
+        notesPublic: false,
+      },
+    })
+  })
+
+  it("changes only what was given, and null empties a field", () => {
+    expect(
+      parseEntryJson(
+        { finishedOn: "2026-12-03", wordCount: null, notesPublic: false },
+        valuesOfEntry(stored)
+      )
+    ).toEqual({
+      ok: true,
+      value: {
+        ...stored,
+        finishedOn: "2026-12-03",
+        wordCount: null,
+        notesPublic: false,
+      },
+    })
+    expect(parseEntryJson({}, valuesOfEntry(stored))).toEqual({
+      ok: true,
+      value: stored,
+    })
+  })
+
+  it("follows the rules of the forms", () => {
+    const values = valuesOfEntry(stored)
+    for (const [body, error] of [
+      [{ title: "" }, "Give it a title."],
+      [{ title: null }, "Give it a title."],
+      [
+        { url: "javascript:alert(1)" },
+        "Links must start with http:// or https://.",
+      ],
+      [{ finishedOn: "3 December" }, "Dates look like 2026-12-03."],
+      [
+        { finishedOn: "2026-11-30" },
+        "The finish date cannot be before the start date.",
+      ],
+    ] as const) {
+      expect(parseEntryJson(body, values)).toEqual({ ok: false, error })
+    }
+  })
+
+  it("names the field when a value has the wrong type or no such field exists", () => {
+    for (const [body, field] of [
+      [{ title: 7 }, "title"],
+      [{ title: "x", wordCount: "many" }, "wordCount"],
+      [{ title: "x", wordCount: -1 }, "wordCount"],
+      [{ title: "x", wordCount: 1.5 }, "wordCount"],
+      [{ title: "x", notesPublic: "true" }, "notesPublic"],
+      [{ title: "x", rating: 5 }, "rating"],
+    ] as const) {
+      const parsed = parseEntryJson(body, emptyWork())
+      expect(parsed).toMatchObject({ ok: false })
+      if (!parsed.ok) expect(parsed.error).toContain(field)
+    }
+  })
+
+  it.each([[null], [undefined], [[]], ["title"], [7]])("refuses %j", (body) => {
+    expect(parseEntryJson(body, emptyWork())).toEqual({
+      ok: false,
+      error: "Send a JSON object.",
+    })
+  })
+})
+
+describe("parseApiKey", () => {
+  it("reads a name and what the key may do", () => {
+    expect(parseApiKey(form({ name: " Phone ", access: "read" }))).toEqual({
+      ok: true,
+      value: { name: "Phone", canWrite: false },
+    })
+    expect(parseApiKey(form({ name: "Phone", access: "write" }))).toEqual({
+      ok: true,
+      value: { name: "Phone", canWrite: true },
+    })
+  })
+
+  it("needs a short name and a choice", () => {
+    expect(parseApiKey(form({ access: "read" }))).toEqual({
+      ok: false,
+      error: "Give the key a name.",
+    })
+    expect(parseApiKey(form({ name: "a".repeat(51), access: "read" }))).toEqual(
+      { ok: false, error: "Keep the name under 50 characters." }
+    )
+    for (const access of ["", "admin"]) {
+      expect(parseApiKey(form({ name: "Phone", access }))).toEqual({
+        ok: false,
+        error: "Choose what the key can do.",
+      })
+    }
   })
 })
