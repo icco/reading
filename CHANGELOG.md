@@ -1,3 +1,13 @@
+## [2.0.0](https://github.com/icco/reading/compare/v1.0.2...v2.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* sign in by email, public notes and an api (#27)
+
+### Features
+
+* sign in by email, public notes and an api ([#27](https://github.com/icco/reading/issues/27)) ([3d93575](https://github.com/icco/reading/commit/3d93575c178f8d0ff07d6b8a97a3280127325be5))
+
 ## [1.0.2](https://github.com/icco/reading/compare/v1.0.1...v1.0.2) (2026-12-28)
 
 ### Bug Fixes

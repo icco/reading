@@ -1,6 +1,6 @@
 {
   "name": "reading",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "description": "A reading log anyone can keep: books, papers and fanfic, by year.",
   "private": true,
   "type": "module",
